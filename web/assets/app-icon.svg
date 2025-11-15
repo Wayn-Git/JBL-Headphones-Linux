@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="JBL Tune 770NC Control Center Icon">
+  <defs>
+    <linearGradient id="bgGrad" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FF5D14" />
+      <stop offset="55%" stop-color="#FF4D00" />
+      <stop offset="100%" stop-color="#E64100" />
+    </linearGradient>
+    <linearGradient id="bandGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FDFCFA" />
+      <stop offset="100%" stop-color="#F2F0EC" />
+    </linearGradient>
+    <filter id="drop" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="-5" dy="8" stdDeviation="3" flood-color="#8F2200" flood-opacity="0.34" />
+    </filter>
+    <filter id="cupDrop" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="-4" dy="7" stdDeviation="4" flood-color="#7A1D00" flood-opacity="0.38" />
+    </filter>
+  </defs>
+
+  <!-- Brand Orange Tile matching accent #FF4D00 -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="2" y="2" width="508" height="508" rx="110" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="4" />
+
+  <!-- Headphone Arch & Outer Shells -->
+  <g filter="url(#drop)">
+    <path d="M 88 332 C 74 374 96 426 154 446 C 142 426 126 396 106 356 Z" fill="#FDFCFA" />
+    <path d="M 424 332 C 438 374 416 426 358 446 C 370 426 386 396 406 356 Z" fill="#FDFCFA" />
+    <path d="M 106 428
+             C 56 364 46 286 58 214
+             C 76 112 156 54 256 54
+             C 356 54 436 112 454 214
+             C 466 286 456 364 406 428
+             C 394 442 368 450 356 446
+             C 394 398 424 316 420 232
+             C 414 140 344 86 256 86
+             C 168 86 98 140 92 232
+             C 88 316 118 398 156 446
+             C 144 450 118 442 106 428 Z"
+          fill="url(#bandGrad)" />
+  </g>
+
+  <!-- Angled Ear Cushions -->
+  <g filter="url(#cupDrop)">
+    <g transform="translate(172 396) rotate(-32)">
+      <rect x="-32" y="-76" width="64" height="152" rx="22" fill="#FFFFFF" />
+      <rect x="-32" y="-76" width="64" height="152" rx="22" fill="none" stroke="rgba(20,18,16,0.06)" stroke-width="2" />
+    </g>
+    <g transform="translate(340 396) rotate(32)">
+      <rect x="-32" y="-76" width="64" height="152" rx="22" fill="#FFFFFF" />
+      <rect x="-32" y="-76" width="64" height="152" rx="22" fill="none" stroke="rgba(20,18,16,0.06)" stroke-width="2" />
+    </g>
+  </g>
+
+  <!-- Centered !JBL Mark with clean glyph clearance -->
+  <g filter="url(#drop)" fill="#FFFFFF">
+    <!-- Exclamation Triangle & Dot -->
+    <polygon points="134,190 174,190 154,244" />
+    <circle cx="154" cy="268" r="13.5" />
+
+    <!-- J (with clean separation from ! dot) -->
+    <path d="M 192 190 H 222 V 270 C 222 293 206 306 180 306 C 157 306 144 297 142 287 H 170 C 172 289 175 290 180 290 C 187 290 192 285 192 273 V 190 Z" />
+
+    <!-- B -->
+    <path d="M 236 190 H 279 C 299 190 311 201 311 219 C 311 232 303 241 292 245 C 305 249 313 259 313 274 C 313 294 299 304 277 304 H 236 V 190 Z
+             M 266 212 V 237 H 275 C 281 237 284 233 284 224 C 284 216 281 212 275 212 H 266 Z
+             M 266 257 V 282 H 276 C 283 282 286 278 286 269 C 286 261 283 257 276 257 H 266 Z"
+          fill-rule="evenodd" />
+
+    <!-- L -->
+    <path d="M 326 190 H 356 V 278 H 382 V 304 H 326 V 190 Z" />
+  </g>
+</svg>
