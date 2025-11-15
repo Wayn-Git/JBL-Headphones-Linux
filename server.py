@@ -20,8 +20,10 @@ import os
 import queue
 import re
 import shutil
+import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -48,7 +50,30 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "low_battery_threshold": 20,
     "reapply_scene_on_reconnect": False,
     "active_scene": None,
+    "custom_scenes": [],
 }
+
+
+def _find_bin(name: str, extra_dirs: tuple[str, ...] = ()) -> str | None:
+    found = shutil.which(name)
+    if found:
+        return found
+    for d in (*extra_dirs, "/usr/bin", "/usr/local/bin", "/bin"):
+        cand = Path(d) / name
+        if cand.is_file() and os.access(cand, os.X_OK):
+            return str(cand)
+    return None
+
+
+def _find_adb() -> str | None:
+    return _find_bin(
+        "adb",
+        (
+            "/opt/android-sdk/platform-tools",
+            str(Path.home() / "Android/Sdk/platform-tools"),
+            str(Path.home() / ".local/bin"),
+        ),
+    )
 
 EQ_PRESET_SLOTS = {
     "off": 0,
@@ -94,11 +119,12 @@ def save_config(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _run_btctl(args: list[str], timeout: float = 6.0) -> tuple[int, str]:
-    if not shutil.which("bluetoothctl"):
+    btctl = _find_bin("bluetoothctl")
+    if not btctl:
         raise BridgeError("bluetoothctl is not installed on this system.", "bt_missing")
     try:
         proc = subprocess.run(
-            ["bluetoothctl", *args],
+            [btctl, *args],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -212,10 +238,12 @@ class AudioMonitorHub:
         }
 
     def _pick_source(self) -> str | None:
-        if self._demo or not shutil.which("pactl") or not shutil.which("parec"):
+        pactl = _find_bin("pactl")
+        parec = _find_bin("parec")
+        if self._demo or not pactl or not parec:
             return None
         try:
-            proc = subprocess.run(["pactl", "list", "short", "sources"], capture_output=True, text=True, timeout=2.0)
+            proc = subprocess.run([pactl, "list", "short", "sources"], capture_output=True, text=True, timeout=2.0)
             if proc.returncode != 0:
                 return None
         except (OSError, subprocess.TimeoutExpired):
@@ -368,10 +396,16 @@ class AudioMonitorHub:
                 if self._stop_evt.wait(1.5):
                     break
                 continue
+            parec = _find_bin("parec")
+            if not parec:
+                self._broadcast(self._empty_frame(available=False, source=None))
+                if self._stop_evt.wait(1.5):
+                    break
+                continue
             try:
                 proc = subprocess.Popen(
                     [
-                        "parec",
+                        parec,
                         "--format=s16le",
                         "--channels=1",
                         f"--rate={self.SAMPLE_RATE}",
@@ -466,9 +500,9 @@ class HeadsetBridge:
             "cli_address_override": bool(self.cli_address),
             "config_path": str(CONFIG_PATH),
             "capabilities": {
-                "bluetoothctl": bool(shutil.which("bluetoothctl")),
-                "notify_send": bool(shutil.which("notify-send")),
-                "adb": bool(shutil.which("adb")),
+                "bluetoothctl": bool(_find_bin("bluetoothctl")),
+                "notify_send": bool(_find_bin("notify-send")),
+                "adb": bool(_find_adb()),
             },
         }
 
@@ -498,6 +532,8 @@ class HeadsetBridge:
             cfg["reapply_scene_on_reconnect"] = bool(patch["reapply_scene_on_reconnect"])
         if "active_scene" in patch:
             cfg["active_scene"] = patch["active_scene"]
+        if "custom_scenes" in patch and isinstance(patch["custom_scenes"], list):
+            cfg["custom_scenes"] = [s for s in patch["custom_scenes"] if isinstance(s, dict) and s.get("id") and s.get("name")]
         self.config = save_config(cfg)
         return self.get_config()
 
@@ -521,11 +557,12 @@ class HeadsetBridge:
         thresh = int(self.config.get("low_battery_threshold", 20))
         if pct <= thresh and not self._last_notified_low_bat:
             self._last_notified_low_bat = True
-            if shutil.which("notify-send"):
+            notify_bin = _find_bin("notify-send")
+            if notify_bin:
                 try:
                     subprocess.Popen(
                         [
-                            "notify-send",
+                            notify_bin,
                             "-a",
                             "Tune 770NC Control Center",
                             f"Headset battery low ({pct}%)",
@@ -723,7 +760,7 @@ class HeadsetBridge:
         return {"ok": True, "address": target}
 
     def adb_force_stop(self) -> dict[str, Any]:
-        adb_bin = shutil.which("adb")
+        adb_bin = _find_adb()
         if not adb_bin:
             raise BridgeError("adb is not installed on this machine.", "adb_missing")
         try:
@@ -1070,6 +1107,7 @@ def main() -> None:
     parser.add_argument("--demo", action="store_true", help="Run offline with simulated headset state")
     parser.add_argument("--raw", action="store_true", help="Log raw RACE TX/RX hex frames")
     parser.add_argument("--no-open", action="store_true", help="Do not open browser automatically")
+    parser.add_argument("--watch-stdin", action="store_true", help="Exit cleanly when stdin closes (desktop wrapper mode)")
     args = parser.parse_args()
 
     if not WEB_DIR.is_dir():
@@ -1078,9 +1116,38 @@ def main() -> None:
     bridge = HeadsetBridge(address=args.address, demo=args.demo, raw=args.raw)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(bridge))
     server.daemon_threads = True
-    url = f"http://{args.host}:{args.port}"
+    actual_port = server.server_address[1]
+    url = f"http://{args.host}:{actual_port}"
     mode = "DEMO MODE (simulated)" if args.demo else "LIVE BLUETOOTH (RFCOMM ch 21)"
-    print(f"JBL Tune 770NC Control Center running at {url}  [{mode}]")
+    print(f"JBL Tune 770NC Control Center running at {url}  [{mode}]", flush=True)
+    print(f"JBL_READY_URL={url}", flush=True)
+
+    stop_once = threading.Event()
+
+    def _shutdown_async() -> None:
+        if stop_once.is_set():
+            return
+        stop_once.set()
+        bridge.audio.stop()
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    def _handle_sig(_signum: int, _frame: Any) -> None:
+        _shutdown_async()
+
+    signal.signal(signal.SIGTERM, _handle_sig)
+    signal.signal(signal.SIGINT, _handle_sig)
+
+    if args.watch_stdin:
+        def _watch_parent_stdin() -> None:
+            try:
+                while sys.stdin.read(1):
+                    pass
+            except Exception:
+                pass
+            _shutdown_async()
+
+        threading.Thread(target=_watch_parent_stdin, name="stdin-watch", daemon=True).start()
+
     if not args.no_open:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
