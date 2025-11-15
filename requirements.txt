@@ -1,0 +1,2 @@
+# No third-party Python packages required.
+# Runs on Python 3.10+ standard library (socket.AF_BLUETOOTH, http.server, struct, json).
