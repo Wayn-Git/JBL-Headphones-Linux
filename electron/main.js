@@ -193,6 +193,7 @@ function createWindow(url, backendDir, devtools) {
       nodeIntegration: false,
       sandbox: true,
       backgroundThrottling: false,
+      zoomFactor: 1.1,
     },
   });
 
@@ -212,7 +213,12 @@ function createWindow(url, backendDir, devtools) {
     return { action: 'deny' };
   });
 
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(1.1);
+  });
+
   win.once('ready-to-show', () => {
+    win.webContents.setZoomFactor(1.1);
     win.maximize();
     win.show();
     if (devtools) {
