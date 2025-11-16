@@ -16,7 +16,14 @@ An open-source, zero-dependency **Arch Linux** companion app and Python CLI for 
 | **Max Volume Limiter** (`on`/`off`) | Yes | Yes | Verified (`0x0014` / `0x0015`) |
 | **Auto Power Off** (`on`/`off`, `30`/`60`/`120` min) | Yes | Yes | Verified (`0x2C83` / `0x2C82` cfg `0x01`) |
 | **Battery, Device Color, Serial Number** | Yes | — | Verified (`0x0CD6`, `0x000E`, `0x0A0C` NVKey `0xF303`) |
-| **Equalizer** (`off` / `studio` slot 3 + 10-band UI read) | Yes | Partial | Slot switching (`0`/`1`/`3`) + `0xEF03` read verified; custom biquad write (`0x0E03`) WIP |
+| **Equalizer** (10-band PEQ: `off`, `studio`, `bass`, `club`, `extreme_bass`, `vocal`, `jazz`, custom) | Yes | Yes | Verified: Pure-Python biquad coefficients → `0x0E03` realtime DSP + `0x0A01` NVKey persistence + `0x0900` slot activation. All 6 presets + custom gains audibly change DSP output on hardware. |
+| **Live Push Notifications** (physical button sync via SSE) | Yes | — | Verified: Persistent RFCOMM listener receives unsolicited `0x5C`/`0x5D` frames (ANC button, battery, EQ changes). Streamed to UI via `/api/events` SSE. |
+| **Remote Shutdown** (`POST /api/shutdown`) | — | Yes | Verified: `0x1101` payload `18 00` powers off headset (status `00`). |
+| **Host-Side Sleep Timer** (`POST /api/sleep-timer`) | Yes | Yes | Verified: Countdown timer with media pause (`playerctl` / MPRIS `gdbus`) + remote shutdown. |
+| **Find My Headphones Ping** (`POST /api/find-ping`) | Yes | Yes | Plays ramping 48 kHz stereo A2DP chime over Bluetooth sink + optional `0x2C01`; restores sink volume on stop. |
+| **Listening-Time Volume Guard** (`GET /api/volume-guard`) | Yes | Yes | Tracks continuous active PipeWire playback above threshold (`>75%` / `60 min` default) + desktop `notify-send`. |
+| **BlueZ D-Bus Auto-Connect Watchdog** | Yes | — | Watches `org.bluez` `PropertiesChanged` via `gdbus monitor`, wakes RFCOMM immediately, and applies startup/reconnect scenes. |
+| **Auto-Pause on TalkThru** | Yes | Yes | Automatically pauses active MPRIS players when TalkThru engages (UI or earcup button) and resumes on exit. |
 
 ## Requirements
 
@@ -48,6 +55,12 @@ python jbl.py anc ambient     # Ambient Aware
 python jbl.py anc talkthru    # TalkThru
 python jbl.py anc off         # Off
 
+# Equalizer
+python jbl.py eq studio       # Official presets: studio, bass, club, extreme_bass, vocal, jazz
+python jbl.py eq off           # Bypass EQ (slot 0)
+python jbl.py eq-custom --gains 6,4,2,0,-2,-4,0,3,5,6  # Custom 10-band (-6..+6 dB)
+python jbl.py eq-dump          # Read active EQ state + NVKey data
+
 # VoiceAware (Call Sidetone)
 python jbl.py voiceaware on --level low|mid|high
 python jbl.py voiceaware off
@@ -59,6 +72,11 @@ python jbl.py smart-av video  # AAC 197 kbps, SBC 46, 100ms
 # Left / Right Balance (-10..+10)
 python jbl.py balance on --offset 5
 python jbl.py balance off
+
+# Remote Shutdown & Find My Headphones
+python jbl.py find-me on       # Attempt Airoha 0x2C01 FindMe command
+python jbl.py find-me off
+python jbl.py shutdown         # Power off headset remotely
 
 # System & Audio
 python jbl.py assistant native|google|alexa
