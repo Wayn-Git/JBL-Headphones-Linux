@@ -815,6 +815,143 @@
     }
     .seg-btn[aria-checked="true"] { color: var(--ink); }
 
+    /* Auto Power Off Segmented Bar & Custom Stepper Drawer */
+    .apo-well {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--well);
+    }
+    .apo-thumb {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc((100% - 8px) / 4);
+      border-radius: 8px;
+      background: var(--ink);
+      box-shadow: 0 2px 8px rgba(20, 18, 16, 0.18);
+      transition: transform 300ms var(--ease-spring), opacity 180ms ease;
+      pointer-events: none;
+    }
+    .apo-seg {
+      position: relative;
+      z-index: 1;
+      height: 36px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 0;
+      font-size: 13px;
+      font-weight: 500;
+      background: transparent;
+      color: var(--ink-secondary);
+      transition: color 180ms ease, transform 150ms var(--ease-out);
+      white-space: nowrap;
+    }
+    .apo-seg[aria-checked="true"] {
+      color: #fff;
+      font-weight: 600;
+    }
+    .apo-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      margin-top: 0;
+      transform: translateY(-4px);
+      transition:
+        grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 200ms var(--ease-out),
+        margin-top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .apo-drawer.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-top: 8px;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .apo-drawer-inner { overflow: hidden; }
+    .apo-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--well);
+    }
+    .apo-step-btn {
+      width: 34px;
+      height: 34px;
+      flex: none;
+      border: 0;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 500;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 1px 2px rgba(20, 18, 16, 0.12);
+      transition: background-color 150ms ease, transform 150ms var(--ease-out);
+    }
+    .apo-input-wrap {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.65);
+      transition: background-color 180ms ease, box-shadow 180ms ease;
+    }
+    .apo-input-wrap:focus-within {
+      background: #fff;
+      box-shadow: inset 0 0 0 1.5px var(--ink);
+    }
+    .apo-num-input {
+      width: 4.2ch;
+      min-width: 3ch;
+      border: 0;
+      background: transparent;
+      text-align: right;
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      padding: 0;
+      outline: none;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    .apo-num-input::-webkit-inner-spin-button,
+    .apo-num-input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .apo-apply-btn {
+      height: 34px;
+      padding: 0 12px;
+      flex: none;
+      border: 0;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background-color 180ms ease, color 180ms ease, transform 150ms var(--ease-out);
+    }
+    .apo-apply-btn.pending {
+      background: var(--accent);
+      color: var(--ink);
+    }
+
     /* Standard Action Buttons */
     .btn-primary {
       height: 44px;
@@ -1583,32 +1720,45 @@
             </button>
           </div>
 
-          <div style="display:flex;justify-content:center;flex:1;align-items:center">
-            <div style="position:relative;width:154px;height:154px">
-              <svg aria-hidden="true" width="154" height="154" viewBox="0 0 148 148">
-                <g id="apo-ticks"></g>
-                <circle cx="74" cy="74" r="52" fill="none" stroke="#E3E0DB" stroke-width="10"></circle>
-                <circle id="apo-ring" cx="74" cy="74" r="52" fill="none" stroke="#FF4D00" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 326.7" transform="rotate(-90 74 74)" style="transition:stroke-dasharray 450ms var(--ease-spring)"></circle>
-                <g id="apo-needle" style="transform-origin:74px 74px;opacity:0;transition:transform 450ms var(--ease-spring),opacity 200ms ease">
-                  <circle cx="74" cy="22" r="4" fill="#141210" stroke="#fff" stroke-width="1.5"></circle>
-                </g>
-              </svg>
-              <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
-                <span id="apo-big" class="tabular" style="font-size:36px;font-weight:600;letter-spacing:-0.03em;line-height:1">--</span>
-                <span id="apo-small" style="font-size:12px;color:var(--ink-muted);margin-top:4px">minutes</span>
+          <div id="apo-body" style="display:flex;flex-direction:column;flex:1;justify-content:space-between;gap:12px;transition:opacity 220ms var(--ease-out)">
+            <div style="display:flex;justify-content:center;flex:1;align-items:center">
+              <div style="position:relative;width:152px;height:152px">
+                <svg aria-hidden="true" width="152" height="152" viewBox="0 0 148 148">
+                  <g id="apo-ticks"></g>
+                  <circle cx="74" cy="74" r="52" fill="none" stroke="#E3E0DB" stroke-width="10"></circle>
+                  <circle id="apo-ring" cx="74" cy="74" r="52" fill="none" stroke="#FF4D00" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 326.7" transform="rotate(-90 74 74)" style="transition:stroke-dasharray 380ms cubic-bezier(0.22, 1, 0.36, 1)"></circle>
+                  <g id="apo-needle" style="transform-origin:74px 74px;opacity:0;transition:transform 420ms cubic-bezier(0.22, 1, 0.36, 1),opacity 220ms var(--ease-out)">
+                    <circle cx="74" cy="22" r="4" fill="#141210" stroke="#fff" stroke-width="1.5"></circle>
+                  </g>
+                </svg>
+                <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                  <span id="apo-big" class="tabular" style="font-size:36px;font-weight:600;letter-spacing:-0.03em;line-height:1">--</span>
+                  <span id="apo-small" style="font-size:12px;color:var(--ink-muted);margin-top:4px">minutes</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <div role="radiogroup" aria-label="Minutes before power off" style="display:flex;gap:8px">
-              <button class="apo-btn tap" type="button" role="radio" data-apo="30" aria-checked="false" style="flex:1;height:38px;border-radius:12px;font-size:14px;font-weight:500">30 min</button>
-              <button class="apo-btn tap" type="button" role="radio" data-apo="60" aria-checked="false" style="flex:1;height:38px;border-radius:12px;font-size:14px;font-weight:500">60 min</button>
-              <button class="apo-btn tap" type="button" role="radio" data-apo="120" aria-checked="false" style="flex:1;height:38px;border-radius:12px;font-size:14px;font-weight:500">120 min</button>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center">
-              <input id="input-apo-custom" type="number" min="1" max="1080" step="1" inputmode="numeric" placeholder="Custom minutes (1–1080)" aria-label="Custom auto power off minutes" style="flex:1;min-width:0;height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(20,18,16,0.16);background:#fff;font-size:13px" />
-              <button id="btn-apo-custom" class="tap" type="button" style="height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border-btn);background:transparent;font-size:13px;font-weight:500;flex:none">Set</button>
+            <div>
+              <div class="apo-well" role="radiogroup" aria-label="Minutes before power off">
+                <span id="apo-thumb" class="apo-thumb" aria-hidden="true"></span>
+                <button class="apo-seg tap apo-btn" type="button" role="radio" data-apo="30" aria-checked="false">30m</button>
+                <button class="apo-seg tap apo-btn" type="button" role="radio" data-apo="60" aria-checked="false">60m</button>
+                <button class="apo-seg tap apo-btn" type="button" role="radio" data-apo="120" aria-checked="false">120m</button>
+                <button id="btn-apo-mode-custom" class="apo-seg tap" type="button" role="radio" aria-checked="false">Custom</button>
+              </div>
+              <div id="apo-custom-drawer" class="apo-drawer">
+                <div class="apo-drawer-inner">
+                  <div class="apo-stepper">
+                    <button id="btn-apo-dec" class="apo-step-btn tap" type="button" aria-label="Decrease minutes">−</button>
+                    <label class="apo-input-wrap" aria-label="Custom minutes">
+                      <input id="input-apo-custom" class="apo-num-input" type="number" min="1" max="1080" step="1" inputmode="numeric" value="45" />
+                      <span style="font-size:12px;color:var(--ink-muted);user-select:none">min</span>
+                    </label>
+                    <button id="btn-apo-inc" class="apo-step-btn tap" type="button" aria-label="Increase minutes">+</button>
+                    <button id="btn-apo-custom" class="apo-apply-btn tap" type="button">Apply</button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2318,6 +2468,7 @@
         },
         apoOn: false,
         apo: 30,
+        apoCustomOpen: false,
         displayedApo: null,
         assistant: 'native',
         prompts: 'voice',
@@ -2342,6 +2493,7 @@
       let eqAnimFrame = null;
       let numAnimFrames = {};
       let balSendTimer = null;
+      let apoSendTimer = null;
       let pollTimer = null;
       let restartPollTimer = null;
       let copyResetTimer = null;
@@ -3050,7 +3202,10 @@
         if (typeof d.max_volume === 'boolean') state.maxVol = d.max_volume;
         if (d.auto_off) {
           state.apoOn = Boolean(d.auto_off.enabled);
-          if (typeof d.auto_off.minutes === 'number') state.apo = d.auto_off.minutes;
+          if (typeof d.auto_off.minutes === 'number') {
+            state.apo = d.auto_off.minutes;
+            if (![30, 60, 120].includes(state.apo)) state.apoCustomOpen = true;
+          }
         }
 
         if (wasDisconnected) {
@@ -3447,22 +3602,29 @@
 
         // Auto Power Off
         $('sw-apo').setAttribute('aria-checked', String(state.apoOn));
+        $('apo-body').style.opacity = state.apoOn ? '1' : '0.42';
         const C = 2 * Math.PI * 52;
-        const dialScale = Math.max(120, state.apo);
-        const frac = state.apoOn ? Math.min(1, state.apo / dialScale) : 0;
+        const frac = state.apoOn ? Math.min(1, state.apo / 120) : 0;
         $('apo-ring').setAttribute('stroke-dasharray', `${(frac * C).toFixed(1)} ${C.toFixed(1)}`);
         $('apo-needle').style.transform = `rotate(${(frac * 360).toFixed(1)}deg)`;
         $('apo-needle').style.opacity = state.apoOn ? '1' : '0';
 
         if (!state.apoOn) {
+          if (numAnimFrames.apo) {
+            cancelAnimationFrame(numAnimFrames.apo);
+            numAnimFrames.apo = null;
+          }
+          state.displayedApo = 0;
           $('apo-big').textContent = 'Off';
           $('apo-small').textContent = 'stays on';
         } else {
-          $('apo-small').textContent = 'minutes';
+          $('apo-small').textContent = state.apo > 120
+            ? `min · ${(state.apo / 60).toFixed(state.apo % 60 ? 1 : 0)}h`
+            : 'minutes';
           if (state.displayedApo !== state.apo) {
             const start = state.displayedApo;
             state.displayedApo = state.apo;
-            animateValue('apo', start, state.apo, 320, (v) => {
+            animateValue('apo', start, state.apo, 360, (v) => {
               $('apo-big').textContent = String(Math.round(v));
             });
           } else {
@@ -3470,28 +3632,47 @@
           }
         }
 
+        const apoPresets = [30, 60, 120];
+        const isPresetApo = apoPresets.includes(state.apo);
+        const showCustomApo = state.apoCustomOpen || !isPresetApo;
+        const apoIdx = showCustomApo ? 3 : apoPresets.indexOf(state.apo);
+        const apoThumb = $('apo-thumb');
+        if (apoThumb) {
+          apoThumb.style.transform = `translateX(${apoIdx * 100}%)`;
+          apoThumb.style.opacity = state.apoOn ? '1' : '0';
+        }
+
         document.querySelectorAll('.apo-btn').forEach((btn) => {
           const mins = Number(btn.dataset.apo);
-          const sel = state.apoOn && state.apo === mins;
+          const sel = state.apoOn && !showCustomApo && state.apo === mins;
           btn.disabled = !state.apoOn;
           btn.setAttribute('aria-checked', String(sel));
-          btn.style.background = sel ? 'var(--ink)' : 'transparent';
-          btn.style.color = sel ? '#fff' : 'var(--ink)';
-          btn.style.border = sel ? '1px solid var(--ink)' : '1px solid rgba(20,18,16,0.16)';
-          btn.style.opacity = state.apoOn ? '1' : '0.4';
         });
 
+        const apoCustomModeBtn = $('btn-apo-mode-custom');
+        const apoDrawer = $('apo-custom-drawer');
         const apoCustomIn = $('input-apo-custom');
         const apoCustomBtn = $('btn-apo-custom');
+        const apoDecBtn = $('btn-apo-dec');
+        const apoIncBtn = $('btn-apo-inc');
+        if (apoCustomModeBtn) {
+          apoCustomModeBtn.disabled = !state.apoOn;
+          apoCustomModeBtn.setAttribute('aria-checked', String(state.apoOn && showCustomApo));
+        }
+        if (apoDrawer) {
+          apoDrawer.classList.toggle('open', state.apoOn && showCustomApo);
+        }
         if (apoCustomIn && apoCustomBtn) {
           apoCustomIn.disabled = !state.apoOn;
           apoCustomBtn.disabled = !state.apoOn;
-          apoCustomIn.style.opacity = state.apoOn ? '1' : '0.4';
-          apoCustomBtn.style.opacity = state.apoOn ? '1' : '0.4';
+          if (apoDecBtn) apoDecBtn.disabled = !state.apoOn;
+          if (apoIncBtn) apoIncBtn.disabled = !state.apoOn;
           if (document.activeElement !== apoCustomIn) {
-            const isPreset = [30, 60, 120].includes(state.apo);
-            apoCustomIn.value = (state.apoOn && !isPreset) ? String(state.apo) : '';
+            apoCustomIn.value = String(state.apo);
           }
+          const typed = parseInt(apoCustomIn.value, 10);
+          const dirty = !isNaN(typed) && typed !== state.apo;
+          apoCustomBtn.classList.toggle('pending', state.apoOn && dirty);
         }
 
         // System
@@ -3645,7 +3826,10 @@
         if (p.av) state.av = p.av;
         if (typeof p.maxVol === 'boolean') state.maxVol = p.maxVol;
         if (typeof p.apoOn === 'boolean') state.apoOn = p.apoOn;
-        if (p.apo) state.apo = p.apo;
+        if (p.apo) {
+          state.apo = p.apo;
+          state.apoCustomOpen = ![30, 60, 120].includes(state.apo);
+        }
         if (p.prompts) state.prompts = p.prompts;
         if (typeof p.balOn === 'boolean') state.balOn = p.balOn;
         if (typeof p.bal === 'number') state.bal = p.bal;
@@ -4097,19 +4281,33 @@
         });
 
         // Auto Power Off
-        function applyAutoOffMinutes(mins) {
+        function commitAutoOffMinutes(mins, { debounce = false, toast = true } = {}) {
           const clamped = Math.max(1, Math.min(1080, Math.round(mins)));
           mutationSeq++;
           state.apoOn = true;
           state.apo = clamped;
-          addLog(`python jbl.py auto-off on --minutes ${clamped}`, `${clamped} min`);
-          apiPost('/api/auto-off', { enabled: true, minutes: clamped });
-          showToast(`Power off after ${clamped} min`);
+          if ($('input-apo-custom')) $('input-apo-custom').value = String(clamped);
           renderControls();
+          if (apoSendTimer) clearTimeout(apoSendTimer);
+          const send = () => {
+            apoSendTimer = null;
+            addLog(`python jbl.py auto-off on --minutes ${clamped}`, `${clamped} min`);
+            apiPost('/api/auto-off', { enabled: true, minutes: clamped });
+            if (toast) showToast(`Power off after ${clamped} min`);
+          };
+          if (debounce) {
+            apoSendTimer = setTimeout(send, 280);
+          } else {
+            send();
+          }
         }
 
         $('sw-apo').addEventListener('click', () => {
           mutationSeq++;
+          if (apoSendTimer) {
+            clearTimeout(apoSendTimer);
+            apoSendTimer = null;
+          }
           state.apoOn = !state.apoOn;
           addLog(`python jbl.py auto-off ${state.apoOn ? 'on' : 'off'} --minutes ${state.apo}`, state.apoOn ? `${state.apo} min` : 'off');
           apiPost('/api/auto-off', { enabled: state.apoOn, minutes: state.apo });
@@ -4120,8 +4318,41 @@
         document.querySelectorAll('.apo-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             if (!state.apoOn) return;
-            applyAutoOffMinutes(Number(btn.dataset.apo));
+            state.apoCustomOpen = false;
+            commitAutoOffMinutes(Number(btn.dataset.apo));
           });
+        });
+
+        $('btn-apo-mode-custom').addEventListener('click', () => {
+          if (!state.apoOn) return;
+          state.apoCustomOpen = true;
+          renderControls();
+          setTimeout(() => {
+            const inp = $('input-apo-custom');
+            if (inp && !inp.disabled) {
+              inp.focus();
+              inp.select();
+            }
+          }, 120);
+        });
+
+        function stepAutoOff(delta) {
+          if (!state.apoOn) return;
+          const curRaw = parseInt($('input-apo-custom').value, 10);
+          const cur = isNaN(curRaw) ? state.apo : curRaw;
+          const step = delta < 0 && cur <= 5 ? -1 : delta;
+          const next = Math.max(1, Math.min(1080, cur + step));
+          state.apoCustomOpen = true;
+          commitAutoOffMinutes(next, { debounce: true, toast: false });
+        }
+
+        $('btn-apo-dec').addEventListener('click', (e) => stepAutoOff(e.shiftKey ? -1 : -5));
+        $('btn-apo-inc').addEventListener('click', (e) => stepAutoOff(e.shiftKey ? 1 : 5));
+
+        $('input-apo-custom').addEventListener('input', () => {
+          const typed = parseInt($('input-apo-custom').value, 10);
+          const dirty = !isNaN(typed) && typed >= 1 && typed <= 1080 && typed !== state.apo;
+          $('btn-apo-custom').classList.toggle('pending', state.apoOn && dirty);
         });
 
         $('btn-apo-custom').addEventListener('click', () => {
@@ -4132,7 +4363,8 @@
             $('input-apo-custom').focus();
             return;
           }
-          applyAutoOffMinutes(raw);
+          state.apoCustomOpen = ![30, 60, 120].includes(raw);
+          commitAutoOffMinutes(raw);
         });
 
         $('input-apo-custom').addEventListener('keydown', (e) => {
