@@ -26,11 +26,11 @@ Offset  Size  Field        Description
 
 ### 3.1 Ambient Sound Control (ANC / Ambient Aware / TalkThru / Off)
 - **Read**: `0x0901`, payload `05 00` -> reply `0x5B`: `05 00 <status:u8> <mode:u8> ...`
-  - `0x00` = Off, `0x01` = ANC On, `0x09` = TalkThru, `0x0A` = Ambient Aware
+  - `0x00` = Off, `0x01` = ANC On, `0x0A` = Ambient Aware, `0x0B` = TalkThru (`0x09` on older firmware variants)
 - **Write**: `0x0E06` -> reply `0x5B`
   - ANC On: `00 0a 01`
   - Ambient Aware: `00 0a 0a`
-  - TalkThru: `00 0a 09`
+  - TalkThru: `00 0a 0b` (`00 0a 09` fallback)
   - Off: `00 0b`
 - **Ambient Level**:
   - Read: `0x0901`, payload `07 00` -> reply `0x5B`: `07 00 <status:u8> <level:i16>`
@@ -88,7 +88,7 @@ Wrapped inside `WRITE_HM_CMD` (`0x0093`) using `GetSetFeatureCmd` (`0xAA 0xB1`):
 ### 3.10 Auto Power Off
 - **Read**: `0x2C83`, payload `01 00` -> reply `0x5B`: `00 01 00 <en:u16> <sec:u16> ...`
 - **Write**: `0x2C82`, payload `01 00 <en:u16> <sec:u16>` -> reply `0x5B`: `00 01 00`
-- **Presets**: `30 min` = `1800s`, `1 hr` = `3600s`, `2 hr` = `7200s`
+- **Range & Presets**: Supports custom `1`–`1080` min (`60`–`64800`s); built-in presets `30 min` = `1800s`, `1 hr` = `3600s`, `2 hr` = `7200s`
 
 ### 3.11 Device Info (Color & Serial Number)
 - **Color ID**: `0x000E`, empty payload -> reply `0x5D`: `00 <color_id:u8>` (`0` = Black)
