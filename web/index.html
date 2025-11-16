@@ -1045,22 +1045,58 @@
     .faq-body-wrap.open { grid-template-rows: 1fr; opacity: 1; }
     .faq-body-inner { overflow: hidden; }
 
-    /* Connection State Screens */
+    /* Connection State Screens (Full-viewport grainy gradient, no top bar) */
+    body.is-disconnected-view .app-header {
+      display: none !important;
+    }
+    body.is-disconnected-view .app-main {
+      padding: 0;
+      max-width: none;
+    }
     .state-stage {
-      min-height: min(calc(100dvh - 130px), 840px);
-      border-radius: 20px;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      width: 100vw;
+      min-height: 100dvh;
+      overflow-y: auto;
+      border-radius: 0;
       color: #fff;
-      padding: 40px 28px;
+      padding: 48px 28px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 24px;
       text-align: center;
-      background: radial-gradient(80% 70% at 50% 100%, #3A322D 0%, var(--dark-card) 70%);
+      isolation: isolate;
+      background:
+        radial-gradient(115% 58% at 50% 105%, rgba(255, 77, 0, 0.34) 0%, rgba(162, 54, 14, 0.24) 38%, rgba(18, 16, 14, 0) 74%),
+        radial-gradient(75% 45% at 50% 0%, rgba(255, 110, 48, 0.08) 0%, rgba(18, 16, 14, 0) 65%),
+        #12100E;
+    }
+    .state-stage::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.22;
+      mix-blend-mode: overlay;
+      will-change: transform;
+      transform: translateZ(0);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      background-size: 180px 180px;
+    }
+    .state-stage > * {
+      position: relative;
+      z-index: 1;
     }
     .state-stage.restarting {
-      background: radial-gradient(80% 70% at 50% 100%, #5A2308 0%, var(--dark-card) 70%);
+      background:
+        radial-gradient(115% 60% at 50% 105%, rgba(255, 77, 0, 0.48) 0%, rgba(120, 38, 8, 0.28) 42%, rgba(18, 16, 14, 0) 75%),
+        #12100E;
     }
     .state-terminal {
       font-family: var(--font-mono);
@@ -1216,7 +1252,7 @@
     }
   </style>
 </head>
-<body>
+<body class="is-disconnected-view">
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
   <!-- Opening Aperture Curtain & FLIP Logo Flight -->
@@ -1350,7 +1386,6 @@
               <span class="mono" style="font-size:11px;letter-spacing:0.14em;color:#c2bab0">AMBIENT SOUND</span>
               <span id="hero-subtitle" style="font-size:15px;font-weight:500;color:#f4efe8">Tune 770NC <span id="hero-subtitle-color" style="color:#c2bab0;font-weight:400"></span></span>
             </div>
-            <span class="mono" style="font-size:11px;color:#a59e95;padding-top:2px">0x0901 / 0x0E06</span>
           </div>
 
           <div class="acoustic-stage">
@@ -1407,7 +1442,6 @@
               </span>
               <div>
                 <h2 class="card-title">Sound balance</h2>
-                <div class="proto-tag">0x0037 / 0x0036</div>
               </div>
             </div>
             <button id="sw-balance" class="pill-switch tap" type="button" role="switch" aria-checked="false" aria-label="Sound balance">
@@ -1425,7 +1459,6 @@
               </div>
               <div style="text-align:center">
                 <div id="balance-label" class="tabular" style="font-size:40px;font-weight:600;letter-spacing:-0.03em;line-height:1">Center</div>
-                <div id="balance-raw" class="mono" style="font-size:11px;color:var(--ink-muted);margin-top:6px">raw 100</div>
               </div>
               <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
                 <div class="cup-well" aria-hidden="true"><span id="cup-right" class="cup-fill"></span></div>
@@ -1454,7 +1487,6 @@
               </span>
               <div>
                 <h2 class="card-title">VoiceAware</h2>
-                <div class="proto-tag">0x2C82 cfg 06 / 07</div>
               </div>
             </div>
             <button id="sw-voiceaware" class="pill-switch tap" type="button" role="switch" aria-checked="false" aria-label="VoiceAware">
@@ -1500,7 +1532,6 @@
               </span>
               <div>
                 <h2 class="card-title">Smart Audio &amp; Video</h2>
-                <div class="proto-tag">0x1101 · 0x00A9 / 0x00A8</div>
               </div>
             </div>
           </div>
@@ -1543,7 +1574,6 @@
               </span>
               <div>
                 <h2 class="card-title">Auto Power Off</h2>
-                <div class="proto-tag">0x2C82 cfg 01</div>
               </div>
             </div>
             <button id="sw-apo" class="pill-switch tap" type="button" role="switch" aria-checked="false" aria-label="Auto Power Off">
@@ -1554,8 +1584,8 @@
           </div>
 
           <div style="display:flex;justify-content:center;flex:1;align-items:center">
-            <div style="position:relative;width:176px;height:176px">
-              <svg aria-hidden="true" width="176" height="176" viewBox="0 0 148 148">
+            <div style="position:relative;width:154px;height:154px">
+              <svg aria-hidden="true" width="154" height="154" viewBox="0 0 148 148">
                 <g id="apo-ticks"></g>
                 <circle cx="74" cy="74" r="52" fill="none" stroke="#E3E0DB" stroke-width="10"></circle>
                 <circle id="apo-ring" cx="74" cy="74" r="52" fill="none" stroke="#FF4D00" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 326.7" transform="rotate(-90 74 74)" style="transition:stroke-dasharray 450ms var(--ease-spring)"></circle>
@@ -1564,16 +1594,22 @@
                 </g>
               </svg>
               <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
-                <span id="apo-big" class="tabular" style="font-size:40px;font-weight:600;letter-spacing:-0.03em;line-height:1">--</span>
+                <span id="apo-big" class="tabular" style="font-size:36px;font-weight:600;letter-spacing:-0.03em;line-height:1">--</span>
                 <span id="apo-small" style="font-size:12px;color:var(--ink-muted);margin-top:4px">minutes</span>
               </div>
             </div>
           </div>
 
-          <div role="radiogroup" aria-label="Minutes before power off" style="display:flex;gap:8px">
-            <button class="apo-btn tap" type="button" role="radio" data-apo="30" aria-checked="false" style="flex:1;height:44px;border-radius:12px;font-size:14px;font-weight:500">30 min</button>
-            <button class="apo-btn tap" type="button" role="radio" data-apo="60" aria-checked="false" style="flex:1;height:44px;border-radius:12px;font-size:14px;font-weight:500">60 min</button>
-            <button class="apo-btn tap" type="button" role="radio" data-apo="120" aria-checked="false" style="flex:1;height:44px;border-radius:12px;font-size:14px;font-weight:500">120 min</button>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div role="radiogroup" aria-label="Minutes before power off" style="display:flex;gap:8px">
+              <button class="apo-btn tap" type="button" role="radio" data-apo="30" aria-checked="false" style="flex:1;height:38px;border-radius:12px;font-size:14px;font-weight:500">30 min</button>
+              <button class="apo-btn tap" type="button" role="radio" data-apo="60" aria-checked="false" style="flex:1;height:38px;border-radius:12px;font-size:14px;font-weight:500">60 min</button>
+              <button class="apo-btn tap" type="button" role="radio" data-apo="120" aria-checked="false" style="flex:1;height:38px;border-radius:12px;font-size:14px;font-weight:500">120 min</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="input-apo-custom" type="number" min="1" max="1080" step="1" inputmode="numeric" placeholder="Custom minutes (1–1080)" aria-label="Custom auto power off minutes" style="flex:1;min-width:0;height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(20,18,16,0.16);background:#fff;font-size:13px" />
+              <button id="btn-apo-custom" class="tap" type="button" style="height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border-btn);background:transparent;font-size:13px;font-weight:500;flex:none">Set</button>
+            </div>
           </div>
         </div>
 
@@ -2000,10 +2036,10 @@
       <!-- CONNECTION STATE 1: SEARCHING / NO HEADSET SELECTED -->
       <section id="state-searching" class="state-stage" aria-label="Looking for headset" hidden style="display:none">
         <div class="stagger-item" style="--stagger:0">
-          <img src="assets/app-icon.svg" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:16px;opacity:0.92" />
+          <img id="state-searching-logo" src="assets/app-icon.svg" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:16px;opacity:0.94" />
           <div id="scan-label" class="mono" style="font-size:12px;letter-spacing:0.05em;text-transform:uppercase;color:rgba(255,255,255,0.68)">No active Tune 770NC link</div>
           <h2 style="margin:10px 0 0;font-size:34px;font-weight:600;letter-spacing:-0.025em">Select or connect your Tune 770NC</h2>
-          <p id="search-detail" style="margin:10px auto 0;max-width:500px;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.78)">Power on your headset or pick a paired Bluetooth device below. Configuration is saved automatically.</p>
+          <p id="search-detail" style="margin:10px auto 0;max-width:500px;font-size:15px;line-height:1.55;color:rgba(255,255,255,0.78)">Power on your JBL Tune 770NC or pick your paired JBL headset below. Configuration is saved automatically.</p>
         </div>
         <div id="state-bt-devices" class="stagger-item" style="--stagger:1;width:min(520px,100%);display:flex;flex-direction:column;gap:8px;text-align:left"></div>
         <div class="stagger-item" style="--stagger:2;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
@@ -2747,10 +2783,14 @@
         void dock.offsetWidth;
 
         const fromRect = logo.getBoundingClientRect();
-        const toRect = navLogo.getBoundingClientRect();
-        const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
-        const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
-        const scale = toRect.width / fromRect.width;
+        const headerVisible = state.conn === 'connected';
+        const fallbackLogo = $('state-searching-logo');
+        const fallbackRect = (!headerVisible && fallbackLogo && !$('state-searching').hidden)
+          ? fallbackLogo.getBoundingClientRect()
+          : null;
+        const toRect = headerVisible
+          ? navLogo.getBoundingClientRect()
+          : (fallbackRect && fallbackRect.width > 0 ? fallbackRect : null);
 
         const pxToVb = 1000 / Math.max(window.innerWidth, window.innerHeight, 1);
         const maxHoleVb = Math.hypot(window.innerWidth, window.innerHeight) * 1.18 * pxToVb;
@@ -2779,15 +2819,31 @@
 
         // 2. Smooth front-layered ascent (z-index 999) + vivid radial black -> #FF4D00 color sweep
         const ascentDelay = 260;
-        const flight = logo.animate([
-          { transform: 'translate3d(0px, 0px, 0) scale(1)', boxShadow: '0 24px 54px rgba(0, 0, 0, 0.42)' },
-          { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, boxShadow: '0 4px 12px rgba(255, 77, 0, 0.24)' }
-        ], {
-          duration: 920,
-          delay: ascentDelay,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          fill: 'forwards'
-        });
+        let flight;
+        if (toRect && toRect.width > 0) {
+          const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
+          const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
+          const scale = toRect.width / fromRect.width;
+          flight = logo.animate([
+            { transform: 'translate3d(0px, 0px, 0) scale(1)', boxShadow: '0 24px 54px rgba(0, 0, 0, 0.42)' },
+            { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, boxShadow: '0 4px 12px rgba(255, 77, 0, 0.24)' }
+          ], {
+            duration: 920,
+            delay: ascentDelay,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+          });
+        } else {
+          flight = logo.animate([
+            { opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
+            { opacity: 0, transform: 'translate3d(0px, -16px, 0) scale(0.72)' }
+          ], {
+            duration: 540,
+            delay: ascentDelay,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+          });
+        }
 
         orangeWipe.animate([
           { clipPath: 'circle(0% at 50% 68%)' },
@@ -3242,6 +3298,10 @@
 
       function renderConnectionView(retrigger = false) {
         const ok = state.conn === 'connected';
+        document.body.classList.toggle('is-disconnected-view', !ok);
+        if (ok) {
+          requestAnimationFrame(() => positionNavIndicator(true));
+        }
         const allowStagger = retrigger && !state.splashVisible && !state.openingRevealPending;
         const viewMap = {
           controls: $('view-controls'),
@@ -3669,15 +3729,19 @@
         const stateScanBtn = $('btn-scan-again');
         if (stateScanBtn) stateScanBtn.disabled = state.scanning;
 
+        const jblDevices = state.devices.filter((d) =>
+          Boolean(d.is_jbl || d.is_tune_770nc || d.has_airoha_uuid || /\bjbl\b|tune\s*770/i.test(String(d.name || '')))
+        );
+
         const devList = $('dev-bt-list');
         if (devList) {
           devList.innerHTML = '';
           if (state.scanning) {
-            devList.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);padding:8px 0">Scanning Bluetooth Classic…</div>';
-          } else if (state.devices.length === 0) {
-            devList.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);padding:8px 0">No paired Bluetooth devices found. Pair your Tune 770NC in BlueZ and scan.</div>';
+            devList.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);padding:8px 0">Scanning for JBL headsets…</div>';
+          } else if (jblDevices.length === 0) {
+            devList.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);padding:8px 0">No paired JBL Tune 770NC found. Pair your headset in BlueZ and scan.</div>';
           } else {
-            state.devices.slice(0, 6).forEach((d) => devList.appendChild(buildRow(d, false)));
+            jblDevices.slice(0, 6).forEach((d) => devList.appendChild(buildRow(d, false)));
           }
         }
 
@@ -3685,9 +3749,11 @@
         if (stateList) {
           stateList.innerHTML = '';
           if (state.scanning) {
-            stateList.innerHTML = '<div style="font-size:14px;color:rgba(255,255,255,0.75);text-align:center;padding:12px">Scanning Bluetooth devices…</div>';
+            stateList.innerHTML = '<div style="font-size:14px;color:rgba(255,255,255,0.75);text-align:center;padding:12px">Scanning for JBL headsets…</div>';
+          } else if (jblDevices.length === 0) {
+            stateList.innerHTML = '<div style="font-size:14px;color:rgba(255,255,255,0.72);text-align:center;padding:12px">No paired JBL Tune 770NC found. Power on your headset or pair it in Bluetooth settings, then scan.</div>';
           } else {
-            state.devices.slice(0, 5).forEach((d) => stateList.appendChild(buildRow(d, true)));
+            jblDevices.slice(0, 5).forEach((d) => stateList.appendChild(buildRow(d, true)));
           }
         }
       }
