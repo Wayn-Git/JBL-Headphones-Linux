@@ -1,10 +1,11 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, dialog, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, screen, session, shell } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
+const { createUpdater } = require('./updater');
 
 app.setName('JBL Tune 770NC Control Center');
 if (typeof app.setDesktopName === 'function') {
@@ -26,6 +27,9 @@ if (!gotLock) {
 let mainWindow = null;
 let serverProc = null;
 let quitting = false;
+let appUpdater = null;
+let launchPassthrough = [];
+let launchDevtools = false;
 
 function parseArgs(argv) {
   const passthrough = [];
@@ -156,18 +160,31 @@ function startBackend(backendDir, passthrough) {
 function stopBackend() {
   const proc = serverProc;
   serverProc = null;
-  if (!proc || proc.killed) return;
-  try {
-    proc.stdin.end();
-  } catch (_) {}
-  try {
-    proc.kill('SIGTERM');
-  } catch (_) {}
-  setTimeout(() => {
+  if (!proc || proc.killed) return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    proc.once('exit', finish);
     try {
-      if (proc.exitCode === null) proc.kill('SIGKILL');
+      proc.stdin.end();
     } catch (_) {}
-  }, 1200).unref();
+    try {
+      proc.kill('SIGTERM');
+    } catch (_) {
+      finish();
+      return;
+    }
+    setTimeout(() => {
+      try {
+        if (proc.exitCode === null) proc.kill('SIGKILL');
+      } catch (_) {}
+      finish();
+    }, 1400).unref();
+  });
 }
 
 function createWindow(url, backendDir, devtools) {
@@ -175,6 +192,7 @@ function createWindow(url, backendDir, devtools) {
   const width = Math.min(1440, Math.max(960, Math.round(workArea.width * 0.92)));
   const height = Math.min(940, Math.max(660, Math.round(workArea.height * 0.92)));
   const iconPath = path.join(backendDir, 'web', 'assets', 'app-icon.png');
+  const preloadPath = path.join(__dirname, 'preload.js');
 
   Menu.setApplicationMenu(null);
 
@@ -189,6 +207,7 @@ function createWindow(url, backendDir, devtools) {
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
+      preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -215,6 +234,9 @@ function createWindow(url, backendDir, devtools) {
 
   win.webContents.on('did-finish-load', () => {
     win.webContents.setZoomFactor(1.1);
+    if (appUpdater && !win.isDestroyed()) {
+      win.webContents.send('jbl-updater:state', appUpdater.getState());
+    }
   });
 
   win.once('ready-to-show', () => {
@@ -223,6 +245,9 @@ function createWindow(url, backendDir, devtools) {
     win.show();
     if (devtools) {
       win.webContents.openDevTools({ mode: 'detach' });
+    }
+    if (appUpdater && !launchPassthrough.includes('--demo') && process.env.JBL_DISABLE_AUTO_UPDATE !== '1') {
+      appUpdater.start();
     }
   });
 
@@ -242,14 +267,52 @@ app.on('second-instance', () => {
 
 app.on('before-quit', () => {
   quitting = true;
+  if (appUpdater) appUpdater.stop();
   stopBackend();
 });
 
 app.on('window-all-closed', () => {
   quitting = true;
+  if (appUpdater) appUpdater.stop();
   stopBackend();
   app.quit();
 });
+
+function setupUpdater() {
+  appUpdater = createUpdater({
+    appDir: __dirname,
+    onState: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('jbl-updater:state', state);
+      }
+    },
+    onRestartRequested: async (appImagePath) => {
+      quitting = true;
+      if (appUpdater) appUpdater.stop();
+      await stopBackend();
+      app.releaseSingleInstanceLock();
+      const childEnv = { ...process.env };
+      delete childEnv.APPDIR;
+      delete childEnv.APPIMAGE;
+      delete childEnv.ARGV0;
+      delete childEnv.OWD;
+      const args = [...launchPassthrough, ...(launchDevtools ? ['--devtools'] : [])];
+      const child = spawn(appImagePath, args, {
+        detached: true,
+        stdio: 'ignore',
+        env: childEnv,
+      });
+      child.unref();
+      app.exit(0);
+    },
+  });
+
+  ipcMain.handle('jbl-updater:get-state', () => appUpdater.getState());
+  ipcMain.handle('jbl-updater:check', () => appUpdater.checkForUpdates({ manual: true }));
+  ipcMain.handle('jbl-updater:install', () => appUpdater.installUpdate());
+  ipcMain.handle('jbl-updater:restart', () => appUpdater.restartToApply());
+  ipcMain.handle('jbl-updater:set-auto-update', (_ev, enabled) => appUpdater.setAutoUpdate(enabled));
+}
 
 app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
@@ -259,7 +322,11 @@ app.whenReady().then(async () => {
   });
 
   const { passthrough, devtools } = parseArgs(process.argv.slice(1));
+  launchPassthrough = passthrough;
+  launchDevtools = devtools;
   const backendDir = resolveBackendDir();
+
+  setupUpdater();
 
   try {
     const url = await startBackend(backendDir, passthrough);
@@ -267,7 +334,8 @@ app.whenReady().then(async () => {
   } catch (err) {
     dialog.showErrorBox('JBL Tune 770NC Control Center', err.message || String(err));
     quitting = true;
-    stopBackend();
+    if (appUpdater) appUpdater.stop();
+    await stopBackend();
     app.quit();
   }
 });
