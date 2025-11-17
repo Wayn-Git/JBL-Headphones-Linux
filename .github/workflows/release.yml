@@ -80,11 +80,11 @@ jobs:
         id: meta
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
           SHOULD_RELEASE="true"
           if [ "${GITHUB_REF_TYPE}" = "branch" ] && [ "${GITHUB_EVENT_NAME}" = "push" ]; then
-            BEFORE_SHA="${{ github.event.before }}"
             if [ -n "${BEFORE_SHA}" ] && [ "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
               CHANGED="$(git diff --name-only "${BEFORE_SHA}" "${GITHUB_SHA}" -- jbl.py server.py web/ electron/ build_appimage.sh install.sh .github/workflows/release.yml || true)"
               if [ -z "${CHANGED}" ]; then
@@ -139,6 +139,7 @@ jobs:
         if: steps.meta.outputs.should_release == 'true'
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
+          APP_TAG: ${{ steps.meta.outputs.tag }}
           APP_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -146,15 +147,17 @@ jobs:
           APPIMAGE_FILE="JBL-Tune-770NC-Control-Center-x86_64.AppImage"
           SHA256="$(awk '{print $1}' "${APPIMAGE_FILE}.sha256")"
           SIZE="$(stat -c%s "${APPIMAGE_FILE}")"
-          PREV_TAG="$(git tag -l 'v*' --sort=-v:refname | grep -Fxv "${{ steps.meta.outputs.tag }}" | head -n1 || true)"
+          PREV_TAG="$(git tag -l 'v*' --sort=-v:refname | grep -Fxv "${APP_TAG}" | head -n1 || true)"
           if [ -n "${PREV_TAG}" ]; then
             NOTES="$(git log --pretty=format:'- %s (%h)' "${PREV_TAG}..HEAD" | head -n 40)"
           else
             NOTES="$(git log --pretty=format:'- %s (%h)' -n 15)"
           fi
-          python3 - "${APPIMAGE_FILE}" "${steps.meta.outputs.version}" "${steps.meta.outputs.tag}" "${GITHUB_SHA}" "${SHA256}" "${SIZE}" "${GITHUB_REPOSITORY}" "${NOTES}" <<'PYEOF'
-          import datetime, json, sys
-          asset, ver, tag, sha_git, sha256, size, repo, notes = sys.argv[1:9]
+          export NOTES
+          python3 - "${APPIMAGE_FILE}" "${APP_VERSION}" "${APP_TAG}" "${GITHUB_SHA}" "${SHA256}" "${SIZE}" "${GITHUB_REPOSITORY}" <<'PYEOF'
+          import datetime, json, os, sys
+          asset, ver, tag, sha_git, sha256, size, repo = sys.argv[1:8]
+          notes = os.environ.get("NOTES", "")
           manifest = {
               "version": ver,
               "tag": tag,
@@ -177,10 +180,12 @@ jobs:
         if: steps.meta.outputs.should_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_TAG: ${{ steps.meta.outputs.tag }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.meta.outputs.tag }}"
-          VER="${{ steps.meta.outputs.version }}"
+          TAG="${APP_TAG}"
+          VER="${APP_VERSION}"
           APPIMAGE_FILE="JBL-Tune-770NC-Control-Center-x86_64.AppImage"
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APPIMAGE_FILE}" "${APPIMAGE_FILE}.sha256" "latest.json" --clobber
