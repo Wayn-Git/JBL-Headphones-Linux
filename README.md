@@ -33,7 +33,13 @@ An open-source, zero-dependency **Arch Linux** companion app and Python CLI for 
 
 ## Quick Start
 
-### 1. Run the Web Control Center
+### 1. Install Desktop AppImage (Auto-Updating)
+```bash
+curl -fsSL https://raw.githubusercontent.com/Wayn-Git/JBL-Phone-App-REA/main/install.sh | bash
+```
+Installs `JBL-Tune-770NC-Control-Center-x86_64.AppImage` to `~/.local/bin/`, creates a desktop launcher, and verifies SHA-256 checksums. Every push to `main` triggers GitHub Actions to build and publish a new release (`latest.json` + AppImage), and the desktop app automatically downloads, verifies, and applies updates in the background.
+
+### 2. Run the Web Control Center from Source
 ```bash
 python server.py
 ```
@@ -44,7 +50,7 @@ To preview the UI without headphones connected:
 python server.py --demo
 ```
 
-### 2. Use the CLI Directly
+### 3. Use the CLI Directly
 ```bash
 # Read all headset states
 python jbl.py status
@@ -86,7 +92,7 @@ python jbl.py auto-off on --minutes 30|60|120
 python jbl.py le-audio on|off   # Note: headset reboots Bluetooth stack
 ```
 
-### 3. Import as a Python Module
+### 4. Import as a Python Module
 ```python
 import socket
 import jbl

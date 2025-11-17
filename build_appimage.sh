@@ -70,6 +70,33 @@ echo "==> Bundling Electron app and Python backend"
 mkdir -p "${APPDIR}/usr/lib/electron/resources/app"
 cp "${ROOT_DIR}/electron/package.json" "${APPDIR}/usr/lib/electron/resources/app/"
 cp "${ROOT_DIR}/electron/main.js" "${APPDIR}/usr/lib/electron/resources/app/"
+cp "${ROOT_DIR}/electron/preload.js" "${APPDIR}/usr/lib/electron/resources/app/"
+cp "${ROOT_DIR}/electron/updater.js" "${APPDIR}/usr/lib/electron/resources/app/"
+
+PKG_VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "${ROOT_DIR}/electron/package.json")"
+APP_VERSION="${APP_VERSION:-${PKG_VERSION}}"
+APP_COMMIT="${APP_COMMIT:-$(git -C "${ROOT_DIR}" rev-parse HEAD 2>/dev/null || echo "")}"
+BUILT_AT="${BUILT_AT:-$(date -u +"%Y-%m-%dT%H:%M:%SZ")}"
+
+python3 - "${APPDIR}/usr/lib/electron/resources/app" "${APP_VERSION}" "${APP_COMMIT}" "${BUILT_AT}" <<'PYEOF'
+import json, os, sys
+app_dir, version, commit, built_at = sys.argv[1:5]
+pkg_path = os.path.join(app_dir, "package.json")
+with open(pkg_path, "r", encoding="utf-8") as f:
+    pkg = json.load(f)
+pkg["version"] = version
+with open(pkg_path, "w", encoding="utf-8") as f:
+    json.dump(pkg, f, indent=2)
+    f.write("\n")
+with open(os.path.join(app_dir, "build-info.json"), "w", encoding="utf-8") as f:
+    json.dump({
+        "version": version,
+        "commit": commit,
+        "built_at": built_at,
+        "repo": "Wayn-Git/JBL-Phone-App-REA",
+    }, f, indent=2)
+    f.write("\n")
+PYEOF
 
 BACKEND_DIR="${APPDIR}/usr/lib/electron/resources/backend"
 mkdir -p "${BACKEND_DIR}"
@@ -120,5 +147,8 @@ chmod +x "${OUT_APPIMAGE}.tmp"
 mv "${OUT_APPIMAGE}.tmp" "${OUT_APPIMAGE}"
 
 rm -rf "${BUILD_DIR}"
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "${ROOT_DIR}" && sha256sum "$(basename "${OUT_APPIMAGE}")" > "${OUT_APPIMAGE}.sha256")
+fi
 ls -lh "${OUT_APPIMAGE}"
 echo "Built: ${OUT_APPIMAGE}"

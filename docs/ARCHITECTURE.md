@@ -5,13 +5,19 @@
 ```text
 jbl-tune-770nc-linux/
 ├── jbl.py                 # Standalone RFCOMM/RACE protocol library + CLI
-├── server.py              # Zero-dependency stdlib HTTP bridge + static file server
+├── server.py              # Zero-dependency stdlib HTTP bridge, SSE hub + static server
+├── electron/
+│   ├── main.js            # Electron window wrapper + backend lifecycle manager
+│   ├── preload.js         # Sandboxed contextBridge IPC exposing desktop updater
+│   ├── updater.js         # Background AppImage SHA-256 updater via GitHub Releases
+│   └── package.json       # Desktop app version & metadata
+├── build_appimage.sh      # Packages Electron + Python backend + build-info.json into AppImage
+├── install.sh             # One-command Linux x86_64 AppImage + desktop installer
+├── .github/workflows/
+│   └── release.yml        # Automated test, AppImage build, and GitHub Release publishing
 ├── web/
-│   ├── index.html         # Single-page JBL Control Center frontend (Tailwind + Lucide)
-│   └── assets/            # Transparent studio renders of the JBL Tune 770NC
-│       ├── jbl_side.png   # Side profile view
-│       ├── jbl_front.png  # Front silhouette view
-│       └── jbl_angle.png  # Three-quarter view
+│   ├── index.html         # Single-page JBL Control Center frontend
+│   └── assets/            # Self-hosted fonts, icons, and studio renders
 └── docs/
     ├── PROTOCOL.md        # Reverse-engineered Airoha RACE protocol specification
     ├── ARCHITECTURE.md    # This document
@@ -47,6 +53,11 @@ jbl-tune-770nc-linux/
 | `POST` | `/api/auto-off` | `{"enabled": bool, "minutes": 30\|60\|120}` | Sets Auto Power Off timer |
 
 ### 3. Frontend (`web/index.html`)
-- Built strictly on the design tokens in `docs/DESIGN.md` (`#FF3300` JBL orange-red with `#000000` labels for WCAG AA contrast, `#0A0A0A` dark lower studio deck, `#F3F3F1` light upper bento deck, `Archivo Black` + `Inter` tabular typography, Lucide icons).
-- On load, calls `GET /api/status` to hydrate every control directly from the live headphones (with a manual **Sync** button and clear error banner if the phone app is holding channel 21).
-- Includes a dedicated **Protocol CLI** tab that logs every action with its equivalent `python ~/jbl.py ...` command and raw RACE TX hex frame.
+- Single-page warm bento UI using self-hosted `Figtree` + `JetBrains Mono` fonts across 4 views (`Controls`, `Equalizer`, `Scenes`, `Device`).
+- Hydrates via `GET /api/status` and stays synchronized with physical headset events, sleep timer ticks, volume guard alerts, and multipoint audio handoffs over `/api/events` SSE.
+- Includes live PipeWire audio visualizer (`/api/audio-stream`), 10-band interactive PEQ editor, and desktop auto-update status integration via `window.jblDesktop.updater`.
+
+### 4. Desktop AppImage & Auto-Update (`electron/`, `build_appimage.sh`, `.github/workflows/release.yml`)
+- `build_appimage.sh` bundles Electron v35.7.5, `electron/{main.js,preload.js,updater.js}`, `jbl.py`, `server.py`, `web/`, and a generated `build-info.json` (`version`, `commit`, `built_at`) into `JBL-Tune-770NC-Control-Center-x86_64.AppImage` plus `.sha256`.
+- On launch (and every 4 hours while open), `electron/updater.js` checks `releases/latest/download/latest.json` (with GitHub Releases API fallback). When a newer version is published, it downloads the AppImage in the background, verifies ELF magic + SHA-256, atomically replaces `$APPIMAGE` on disk, and notifies the UI via `preload.js` so users can restart immediately or get the new version automatically on next launch.
+- `.github/workflows/release.yml` runs verification checks on every push to `main` (or `v*` tag), builds the AppImage, and publishes a GitHub Release with `latest.json` and `.sha256`.
