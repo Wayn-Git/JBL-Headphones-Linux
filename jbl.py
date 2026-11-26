@@ -78,14 +78,15 @@ ANC_MODES = {
     0x01: "on (noise cancelling)",
     0x09: "talkthru",
     0x0A: "ambient",
+    0x0B: "talkthru",
 }
 ANC_WRITES = {
     "on": bytes.fromhex("00 0a 01"),
     "off": bytes.fromhex("00 0b"),
     "ambient": bytes.fromhex("00 0a 0a"),
-    "talkthru": bytes.fromhex("00 0a 09"),
+    "talkthru": bytes.fromhex("00 0a 0b"),
 }
-ANC_EXPECTED = {"on": 0x01, "off": 0x00, "ambient": 0x0A, "talkthru": 0x09}
+ANC_EXPECTED = {"on": {0x01}, "off": {0x00}, "ambient": {0x0A}, "talkthru": {0x0B, 0x09}}
 
 # 2. VoiceAware levels (100% hardware-verified on Tune 770NC)
 VOICEAWARE_LEVELS = {"low": 1, "mid": 2, "high": 3}
@@ -284,7 +285,13 @@ class JBL770NC:
         reply = self.tx.request(OP_SET_ANC, ANC_WRITES[mode])
         time.sleep(0.4)
         after = self.get_anc_mode()
-        return {"reply": reply, "after": after, "ok": after is not None and after["code"] == ANC_EXPECTED[mode]}
+        expected = ANC_EXPECTED[mode]
+        if mode == "talkthru" and (after is None or after["code"] not in expected):
+            # Fallback for firmware variants that expose TalkThru on filter 0x09.
+            reply = self.tx.request(OP_SET_ANC, bytes.fromhex("00 0a 09"))
+            time.sleep(0.4)
+            after = self.get_anc_mode()
+        return {"reply": reply, "after": after, "ok": after is not None and after["code"] in expected}
 
     def get_ambient_level(self) -> Optional[dict]:
         b = self._get_config(MOD_AMBIENT_LEVEL)
@@ -435,7 +442,8 @@ class JBL770NC:
         return {"enabled": bool(enabled), "seconds": seconds, "minutes": seconds // 60, "raw": b}
 
     def set_auto_off(self, enabled: bool, minutes: int = 30) -> Optional[bytes]:
-        seconds = max(0, minutes * 60)
+        mins = max(0, min(1080, int(minutes)))
+        seconds = mins * 60
         payload = struct.pack("<HHH", CFG_AUTO_POWER_OFF, 1 if enabled else 0, seconds)
         return self.tx.request(OP_SET_COMMON_CFG, payload)
 
