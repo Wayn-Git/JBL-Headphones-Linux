@@ -1627,7 +1627,6 @@
               </span>
               <div>
                 <div style="font-size:15px;font-weight:500">Voice Assistant</div>
-                <div class="proto-tag">NVKey 0xF2EA</div>
               </div>
             </div>
             <div class="seg-well" role="radiogroup" aria-label="Voice assistant">
@@ -1645,7 +1644,6 @@
               </span>
               <div>
                 <div style="font-size:15px;font-weight:500">Voice Prompts</div>
-                <div class="proto-tag">0x2C82 cfg 09</div>
               </div>
             </div>
             <div class="seg-well" role="radiogroup" aria-label="Voice prompts">
@@ -1664,7 +1662,6 @@
               <div>
                 <div style="font-size:15px;font-weight:500">Max Volume Limiter</div>
                 <div style="font-size:13px;color:var(--ink-muted);margin-top:2px">Caps output to protect your hearing</div>
-                <div class="proto-tag">0x0014 / 0x0015</div>
               </div>
             </div>
             <button id="sw-maxvol" class="pill-switch tap" type="button" role="switch" aria-checked="false" aria-label="Max volume limiter">
@@ -1687,7 +1684,6 @@
                     Changing this restarts the headset
                   </span>
                 </div>
-                <div class="proto-tag">0x0093 · TLV AA B1</div>
               </div>
             </div>
             <button id="sw-le" class="pill-switch tap" type="button" role="switch" aria-checked="false" aria-label="LE Audio">
@@ -1718,13 +1714,13 @@
           <div class="stagger-item" style="--stagger:1;display:flex;flex-direction:column;gap:12px" role="radiogroup" aria-label="Equalizer preset">
             <div class="page-kicker" style="padding:0 4px">Hardware slots</div>
             <div id="eq-presets-list" style="display:flex;flex-direction:column;gap:12px"></div>
-            <p style="margin:4px 4px 0;font-size:13px;line-height:1.5;color:var(--ink-muted)">Switches active PEQ slot on the headset (<span class="mono">0x0900</span>) and reads the real band metadata from <span class="mono">0xEF00 + slot</span>.</p>
+            <p style="margin:4px 4px 0;font-size:13px;line-height:1.5;color:var(--ink-muted)">Switches the active equalizer preset on your headset and reads its 10-band curve.</p>
           </div>
 
           <div class="card card-hover stagger-item" style="--stagger:2;padding:28px;gap:20px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div>
-                <div id="eq-meta-top" class="mono" style="font-size:11px;color:var(--ink-muted)">Slot 3 · 0xEF03</div>
+                <div id="eq-meta-top" class="mono" style="font-size:11px;color:var(--ink-muted)">Slot 3</div>
                 <div id="eq-name" style="font-size:36px;font-weight:600;letter-spacing:-0.03em;margin-top:6px">Studio</div>
               </div>
               <div style="display:flex;gap:12px;flex-wrap:wrap">
@@ -1763,7 +1759,7 @@
 
             <div id="eq-footer-note" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-muted);min-height:28px">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-              <span id="eq-footer-text">Read directly from headset firmware NVKey.</span>
+              <span id="eq-footer-text">Synced live from headset.</span>
             </div>
           </div>
         </div>
@@ -1773,7 +1769,7 @@
       <section id="view-scenes" aria-label="Scenes and configuration" hidden style="display:none;flex-direction:column;gap:20px">
         <div class="page-head stagger-item" style="--stagger:0">
           <div>
-            <div class="page-kicker">Atomic RACE batches · jbl.py</div>
+            <div class="page-kicker">One-tap headset presets</div>
             <h1 class="page-title">Scenes &amp; configuration</h1>
           </div>
         </div>
@@ -1932,20 +1928,20 @@
               <div style="display:flex;flex-direction:column;gap:10px">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                   <div style="background:rgba(255,255,255,0.08);border-radius:12px;padding:14px">
-                    <div style="font-size:12px;color:rgba(255,255,255,0.72)">Colour · 0x000E</div>
+                    <div style="font-size:12px;color:rgba(255,255,255,0.72)">Colour</div>
                     <div id="dev-color-val" style="font-size:16px;font-weight:500;margin-top:6px;display:flex;align-items:center;gap:8px">
                       <span id="dev-color-dot" aria-hidden="true" style="width:14px;height:14px;border-radius:50%;background:#1C1917;border:1.5px solid rgba(255,255,255,0.5)"></span>
                       <span id="dev-color-name">--</span>
                     </div>
                   </div>
                   <div style="background:rgba(255,255,255,0.08);border-radius:12px;padding:14px">
-                    <div style="font-size:12px;color:rgba(255,255,255,0.72)">Battery · 0x0CD6</div>
+                    <div style="font-size:12px;color:rgba(255,255,255,0.72)">Battery</div>
                     <div id="dev-battery-health" style="font-size:16px;font-weight:500;margin-top:6px">--</div>
                   </div>
                 </div>
                 <div style="background:rgba(255,255,255,0.08);border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
                   <div>
-                    <div style="font-size:12px;color:rgba(255,255,255,0.72)">Serial · NVKey 0xF303</div>
+                    <div style="font-size:12px;color:rgba(255,255,255,0.72)">Serial number</div>
                     <div id="dev-serial" class="mono" style="font-size:15px;margin-top:6px;transition:opacity 180ms ease,transform 200ms var(--ease-out)">--</div>
                   </div>
                   <div style="display:flex;gap:6px">
@@ -1988,7 +1984,6 @@
               <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                 <div>
                   <h2 class="card-title">Bluetooth devices</h2>
-                  <div class="proto-tag">BlueZ · RFCOMM ch 21</div>
                 </div>
                 <button id="btn-bt-scan" class="btn-outline tap hov" type="button" style="height:36px;padding:0 12px;font-size:13px">Scan</button>
               </div>
@@ -2088,7 +2083,7 @@
 
       <!-- CONNECTION STATE 4: RESTARTING (LE AUDIO) -->
       <section id="state-restarting" class="state-stage restarting" aria-label="Headset restarting" hidden style="display:none">
-        <div class="mono stagger-item" style="--stagger:0;font-size:11px;color:rgba(255,255,255,0.72)">0x0093 · AA B1</div>
+        <div class="mono stagger-item" style="--stagger:0;font-size:11px;color:rgba(255,255,255,0.72)">LE Audio</div>
         <h2 class="stagger-item" style="--stagger:1;margin:0;font-size:34px;font-weight:600;letter-spacing:-0.025em">Applying LE Audio</h2>
         <div class="stagger-item" style="--stagger:2;width:min(460px,100%);margin-top:16px;display:flex;flex-direction:column;gap:10px">
           <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden">
@@ -2224,9 +2219,9 @@
       };
 
       const EQ_SLOTS = [
-        { id: 'off', name: 'Off', slot: 'Slot 0 · bypass', n: 0, meta: 'Slot 0 · EQ bypassed', title: 'Off (Bypass)' },
-        { id: 'slot1', name: 'Preset', slot: 'Slot 1 · 0xEF01', n: 1, meta: 'Slot 1 · read 0xEF01', title: 'Preset (Slot 1)' },
-        { id: 'studio', name: 'Studio', slot: 'Slot 3 · 0xEF03', n: 3, meta: 'Slot 3 · read 0xEF03', title: 'Studio (Slot 3)' }
+        { id: 'off', name: 'Off', slot: 'Bypassed', n: 0, meta: 'EQ bypassed', title: 'Off (Bypass)' },
+        { id: 'slot1', name: 'Preset', slot: 'Slot 1', n: 1, meta: 'Slot 1', title: 'Preset (Slot 1)' },
+        { id: 'studio', name: 'Studio', slot: 'Slot 3', n: 3, meta: 'Slot 3', title: 'Studio (Slot 3)' }
       ];
 
       const BUILTIN_SCENES = [
@@ -2245,7 +2240,7 @@
         ['Voice assistant', 'assistant native|google|alexa'],
         ['Voice prompts', 'voice-prompts voice|tone|off'],
         ['Max volume limiter', 'max-volume on|off'],
-        ['Auto power off', 'auto-off on --minutes 30|60|120'],
+        ['Auto power off', 'auto-off on --minutes 30'],
         ['LE Audio (restarts headset)', 'le-audio on|off']
       ];
 
@@ -2260,7 +2255,7 @@
         {
           id: 'le',
           q: 'Headset reboots after toggling LE Audio',
-          tag: '0x0093 · AA B1',
+          tag: 'LE Audio',
           a: 'Expected firmware behaviour. Changing the LE Audio flag restarts the headset’s Bluetooth stack. Wait a few seconds for it to reconnect before sending more commands.',
           hasCode: false
         }
@@ -2341,6 +2336,9 @@
 
       let toastTimer = null;
       let toastSeq = 0;
+      let mutationSeq = 0;
+      let ancReqSeq = 0;
+      let heroCopySwapTimer = null;
       let eqAnimFrame = null;
       let numAnimFrames = {};
       let balSendTimer = null;
@@ -2887,7 +2885,7 @@
             body: JSON.stringify(payload)
           });
           const data = await res.json();
-          if (!res.ok || data.ok === false) {
+          if (!res.ok || data.error_code) {
             handleBridgeError(data);
             return null;
           }
@@ -3074,6 +3072,7 @@
       }
 
       async function syncFromHeadset({ silent = false } = {}) {
+        const startMutationSeq = mutationSeq;
         state.syncing = true;
         renderHeader();
         try {
@@ -3091,9 +3090,15 @@
             return false;
           }
 
+          // Ignore stale status snapshots if the user changed a control while this read was in flight
+          if (mutationSeq !== startMutationSeq && state.conn === 'connected') {
+            renderHeader();
+            return true;
+          }
+
           const wasDisconnected = state.conn !== 'connected';
           hydrateFromStatus(d);
-          addLog('python jbl.py status', 'read 11 states');
+          addLog('python jbl.py status', 'synced');
 
           if (wasDisconnected && state.config.reapply_scene_on_reconnect && state.config.active_scene) {
             const sc = getAllScenes().find((x) => x.id === state.config.active_scene);
@@ -3124,13 +3129,13 @@
               has_data: Boolean(d.has_data),
               bands: Array.isArray(d.bands) ? d.bands : []
             };
-            addLog(`read ${state.eq.nvkey}`, `${state.eq.bands.length} bands`);
+            addLog('read eq curve', `${state.eq.bands.length} bands`);
             renderEq();
             const targetGains = state.eq.bands.length === 10
               ? state.eq.bands.map((b) => Number(b.gain || 0))
               : new Array(10).fill(0);
             animateEqTo(targetGains);
-            if (!silent) showToast(`Read ${state.eq.nvkey}`);
+            if (!silent) showToast('Equalizer synced');
           } else if (!silent) {
             showToast(d.error || 'Failed to read EQ');
           }
@@ -3355,7 +3360,6 @@
         slider.style.setProperty('--acc', A);
         slider.style.setProperty('--trk', `linear-gradient(90deg,#DDD9D3 0 ${lo}%,${A} ${lo}% ${hi}%,#DDD9D3 ${hi}% 100%)`);
         $('balance-label').textContent = bOn === 0 ? 'Center' : (bOn < 0 ? `L ${Math.abs(bOn)}` : `R ${bOn}`);
-        $('balance-raw').textContent = `raw ${100 + bOn}`;
 
         const levL = bOn > 0 ? 1 - bOn * 0.06 : 1;
         const levR = bOn < 0 ? 1 + bOn * 0.06 : 1;
@@ -3384,16 +3388,22 @@
         $('acoustic-field-note').textContent = m.hud;
         updateAudioTelemetryHud();
 
+        if (heroCopySwapTimer) {
+          clearTimeout(heroCopySwapTimer);
+          heroCopySwapTimer = null;
+        }
         if (state.lastHeroMode && state.lastHeroMode !== state.anc && !reducedMotion()) {
           const copyWrap = $('hero-copy-wrap');
           copyWrap.classList.add('swapping');
-          setTimeout(() => {
+          heroCopySwapTimer = setTimeout(() => {
+            heroCopySwapTimer = null;
             $('hero-mode-label').textContent = m.label;
             $('hero-mode-desc').textContent = m.desc;
             $('hero-mode-level').textContent = `Outside sound: ${m.level}`;
             copyWrap.classList.remove('swapping');
           }, 120);
         } else {
+          $('hero-copy-wrap').classList.remove('swapping');
           $('hero-mode-label').textContent = m.label;
           $('hero-mode-desc').textContent = m.desc;
           $('hero-mode-level').textContent = `Outside sound: ${m.level}`;
@@ -3438,7 +3448,8 @@
         // Auto Power Off
         $('sw-apo').setAttribute('aria-checked', String(state.apoOn));
         const C = 2 * Math.PI * 52;
-        const frac = state.apoOn ? Math.min(1, state.apo / 120) : 0;
+        const dialScale = Math.max(120, state.apo);
+        const frac = state.apoOn ? Math.min(1, state.apo / dialScale) : 0;
         $('apo-ring').setAttribute('stroke-dasharray', `${(frac * C).toFixed(1)} ${C.toFixed(1)}`);
         $('apo-needle').style.transform = `rotate(${(frac * 360).toFixed(1)}deg)`;
         $('apo-needle').style.opacity = state.apoOn ? '1' : '0';
@@ -3469,6 +3480,19 @@
           btn.style.border = sel ? '1px solid var(--ink)' : '1px solid rgba(20,18,16,0.16)';
           btn.style.opacity = state.apoOn ? '1' : '0.4';
         });
+
+        const apoCustomIn = $('input-apo-custom');
+        const apoCustomBtn = $('btn-apo-custom');
+        if (apoCustomIn && apoCustomBtn) {
+          apoCustomIn.disabled = !state.apoOn;
+          apoCustomBtn.disabled = !state.apoOn;
+          apoCustomIn.style.opacity = state.apoOn ? '1' : '0.4';
+          apoCustomBtn.style.opacity = state.apoOn ? '1' : '0.4';
+          if (document.activeElement !== apoCustomIn) {
+            const isPreset = [30, 60, 120].includes(state.apo);
+            apoCustomIn.value = (state.apoOn && !isPreset) ? String(state.apo) : '';
+          }
+        }
 
         // System
         const assistIdx = Math.max(0, ['native', 'google', 'alexa'].indexOf(state.assistant));
@@ -3507,10 +3531,11 @@
             <span class="mono" style="font-size:12px;padding:4px 10px;border-radius:999px;${sel ? 'background:var(--accent);color:var(--ink);font-weight:600' : 'background:var(--well);color:var(--ink-muted)'}">${sel ? 'Active' : `Slot ${p.n}`}</span>
           `;
           btn.addEventListener('click', async () => {
+            mutationSeq++;
             const res = await apiPost('/api/eq', { enabled: p.n !== 0, preset: p.id, index: p.n });
             if (res && res.eq) {
               state.eq = res.eq;
-              addLog(`python jbl.py eq ${p.n}`, `active ${res.eq.nvkey}`);
+              addLog(`python jbl.py eq ${p.n}`, p.name);
               renderEq();
               const targetGains = state.eq.bands.length === 10
                 ? state.eq.bands.map((b) => Number(b.gain || 0))
@@ -3523,13 +3548,13 @@
         });
 
         const def = EQ_SLOTS.find((d) => d.id === activeId) || EQ_SLOTS[2];
-        $('eq-meta-top').textContent = `${def.meta} · ${state.eq.has_data ? '10 firmware bands' : 'no band table in NVKey'}`;
+        $('eq-meta-top').textContent = `${def.meta} · ${state.eq.has_data ? '10 bands' : 'no saved curve'}`;
         $('eq-name').textContent = def.title;
         $('eq-footer-text').textContent = state.eq.index === 0
-          ? 'Equalizer bypassed (Slot 0).'
+          ? 'Equalizer bypassed.'
           : state.eq.has_data
-            ? `Read live from headset NVKey ${state.eq.nvkey}.`
-            : `Headset returned no curve records for ${state.eq.nvkey}.`;
+            ? 'Synced live from headset.'
+            : 'Headset returned no curve records for this slot.';
       }
 
       function renderEqStats() {
@@ -3608,6 +3633,7 @@
       }
 
       async function applyScene(sc, silent = false) {
+        mutationSeq++;
         const p = sc.p || {};
         const res = await apiPost('/api/scene', p);
         if (!res) return;
@@ -3949,24 +3975,49 @@
 
         // Ambient Sound Control
         document.querySelectorAll('.anc-option').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const mode = btn.dataset.anc;
+            const prevMode = state.anc;
+            const mySeq = ++ancReqSeq;
+            mutationSeq++;
             state.anc = mode;
             state.scene = null;
             setAcousticMode(mode, true);
-            const info = ANC_MODES[mode];
-            addLog(`python jbl.py anc ${mode}`, '0x0E06 ok');
-            apiPost('/api/anc', { mode });
-            showToast(info.nice);
             renderControls();
             renderScenes();
+
+            const res = await apiPost('/api/anc', { mode });
+            if (mySeq !== ancReqSeq) return;
+            if (!res) {
+              state.anc = prevMode;
+              setAcousticMode(prevMode, true);
+              renderControls();
+              return;
+            }
+            if (res.ok === false) {
+              const fallback = (res.actual_mode && ANC_MODES[res.actual_mode]) ? res.actual_mode : prevMode;
+              state.anc = fallback;
+              setAcousticMode(fallback, true);
+              renderControls();
+              showToast(`${ANC_MODES[mode]?.label || mode} did not activate`);
+              return;
+            }
+            const confirmed = (res.mode && ANC_MODES[res.mode]) ? res.mode : mode;
+            if (state.anc !== confirmed) {
+              state.anc = confirmed;
+              setAcousticMode(confirmed, true);
+              renderControls();
+            }
+            addLog(`python jbl.py anc ${confirmed}`, 'applied');
+            showToast(ANC_MODES[confirmed].nice);
           });
         });
 
         // Sound Balance
         $('sw-balance').addEventListener('click', () => {
+          mutationSeq++;
           state.balOn = !state.balOn;
-          addLog(`python jbl.py balance ${state.balOn ? 'on' : 'off'} --offset ${state.bal}`, '0x0036');
+          addLog(`python jbl.py balance ${state.balOn ? 'on' : 'off'} --offset ${state.bal}`, state.balOn ? 'on' : 'off');
           apiPost('/api/balance', { enabled: state.balOn, offset: state.bal });
           showToast(state.balOn ? 'Balance on' : 'Balance off');
           renderControls();
@@ -3975,6 +4026,7 @@
         $('slider-balance').addEventListener('input', (e) => {
           const n = parseInt(e.target.value, 10);
           if (isNaN(n)) return;
+          mutationSeq++;
           state.bal = n;
           renderBalance();
           if (balSendTimer) clearTimeout(balSendTimer);
@@ -3986,9 +4038,10 @@
         $('slider-balance').addEventListener('change', (e) => {
           const n = parseInt(e.target.value, 10);
           if (isNaN(n)) return;
+          mutationSeq++;
           state.bal = n;
           if (balSendTimer) clearTimeout(balSendTimer);
-          addLog(`python jbl.py balance on --offset ${n}`, `0x0036 raw ${100 + n}`);
+          addLog(`python jbl.py balance on --offset ${n}`, n === 0 ? 'center' : `${n > 0 ? '+' : ''}${n}`);
           apiPost('/api/balance', { enabled: true, offset: n });
           showToast(n === 0 ? 'Balance centered' : `Balance ${n < 0 ? 'left ' + Math.abs(n) : 'right ' + n}`);
           renderControls();
@@ -3996,8 +4049,9 @@
 
         $('btn-center-balance').addEventListener('click', () => {
           if (!state.balOn) return;
+          mutationSeq++;
           state.bal = 0;
-          addLog('python jbl.py balance on --offset 0', '0x0036 raw 100');
+          addLog('python jbl.py balance on --offset 0', 'center');
           apiPost('/api/balance', { enabled: true, offset: 0 });
           showToast('Balance centered');
           renderControls();
@@ -4005,9 +4059,10 @@
 
         // VoiceAware
         $('sw-voiceaware').addEventListener('click', () => {
+          mutationSeq++;
           state.vaOn = !state.vaOn;
           state.scene = null;
-          addLog(state.vaOn ? `python jbl.py voiceaware on --level ${state.va}` : 'python jbl.py voiceaware off', '0x2C82 cfg 06');
+          addLog(state.vaOn ? `python jbl.py voiceaware on --level ${state.va}` : 'python jbl.py voiceaware off', state.vaOn ? state.va : 'off');
           apiPost('/api/voiceaware', { enabled: state.vaOn, level: state.va });
           showToast(state.vaOn ? 'VoiceAware on' : 'VoiceAware off');
           renderControls();
@@ -4017,8 +4072,9 @@
         document.querySelectorAll('.va-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             if (!state.vaOn) return;
+            mutationSeq++;
             state.va = btn.dataset.va;
-            addLog(`python jbl.py voiceaware on --level ${state.va}`, '0x2C82 cfg 07');
+            addLog(`python jbl.py voiceaware on --level ${state.va}`, state.va);
             apiPost('/api/voiceaware', { enabled: true, level: state.va });
             showToast(`VoiceAware ${state.va}`);
             renderControls();
@@ -4028,10 +4084,11 @@
         // Smart Audio & Video
         document.querySelectorAll('.av-tile').forEach((btn) => {
           btn.addEventListener('click', () => {
+            mutationSeq++;
             const mode = btn.dataset.av;
             state.av = mode;
             state.scene = null;
-            addLog(`python jbl.py smart-av ${mode}`, `0x1101 ${mode === 'audio' ? '0x00A9' : '0x00A8'}`);
+            addLog(`python jbl.py smart-av ${mode}`, mode);
             apiPost('/api/smart-av', { mode });
             showToast(`Smart ${mode === 'audio' ? 'Audio' : 'Video'} on`);
             renderControls();
@@ -4040,9 +4097,21 @@
         });
 
         // Auto Power Off
+        function applyAutoOffMinutes(mins) {
+          const clamped = Math.max(1, Math.min(1080, Math.round(mins)));
+          mutationSeq++;
+          state.apoOn = true;
+          state.apo = clamped;
+          addLog(`python jbl.py auto-off on --minutes ${clamped}`, `${clamped} min`);
+          apiPost('/api/auto-off', { enabled: true, minutes: clamped });
+          showToast(`Power off after ${clamped} min`);
+          renderControls();
+        }
+
         $('sw-apo').addEventListener('click', () => {
+          mutationSeq++;
           state.apoOn = !state.apoOn;
-          addLog(`python jbl.py auto-off ${state.apoOn ? 'on' : 'off'} --minutes ${state.apo}`, '0x2C82 cfg 01');
+          addLog(`python jbl.py auto-off ${state.apoOn ? 'on' : 'off'} --minutes ${state.apo}`, state.apoOn ? `${state.apo} min` : 'off');
           apiPost('/api/auto-off', { enabled: state.apoOn, minutes: state.apo });
           showToast(state.apoOn ? 'Auto power off on' : 'Auto power off disabled');
           renderControls();
@@ -4051,21 +4120,35 @@
         document.querySelectorAll('.apo-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             if (!state.apoOn) return;
-            const m = Number(btn.dataset.apo);
-            state.apo = m;
-            addLog(`python jbl.py auto-off on --minutes ${m}`, '0x2C82 cfg 01');
-            apiPost('/api/auto-off', { enabled: true, minutes: m });
-            showToast(`Power off after ${m} min`);
-            renderControls();
+            applyAutoOffMinutes(Number(btn.dataset.apo));
           });
+        });
+
+        $('btn-apo-custom').addEventListener('click', () => {
+          if (!state.apoOn) return;
+          const raw = parseInt($('input-apo-custom').value, 10);
+          if (isNaN(raw) || raw < 1 || raw > 1080) {
+            showToast('Enter 1 to 1080 minutes');
+            $('input-apo-custom').focus();
+            return;
+          }
+          applyAutoOffMinutes(raw);
+        });
+
+        $('input-apo-custom').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            $('btn-apo-custom').click();
+          }
         });
 
         // System Controls
         document.querySelectorAll('.assist-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
+            mutationSeq++;
             const mode = btn.dataset.assist;
             state.assistant = mode;
-            addLog(`python jbl.py assistant ${mode}`, 'NVKey 0xF2EA');
+            addLog(`python jbl.py assistant ${mode}`, mode);
             apiPost('/api/assistant', { mode });
             showToast(`Assistant · ${btn.textContent}`);
             renderControls();
@@ -4074,9 +4157,10 @@
 
         document.querySelectorAll('.prompt-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
+            mutationSeq++;
             const mode = btn.dataset.prompt;
             state.prompts = mode;
-            addLog(`python jbl.py voice-prompts ${mode}`, '0x2C82 cfg 09');
+            addLog(`python jbl.py voice-prompts ${mode}`, mode);
             apiPost('/api/voice-prompts', { mode });
             showToast(`Prompts · ${btn.textContent}`);
             renderControls();
@@ -4084,8 +4168,9 @@
         });
 
         $('sw-maxvol').addEventListener('click', () => {
+          mutationSeq++;
           state.maxVol = !state.maxVol;
-          addLog(`python jbl.py max-volume ${state.maxVol ? 'on' : 'off'}`, state.maxVol ? '0x0015' : '0x0014');
+          addLog(`python jbl.py max-volume ${state.maxVol ? 'on' : 'off'}`, state.maxVol ? 'on' : 'off');
           apiPost('/api/max-volume', { enabled: state.maxVol });
           showToast(state.maxVol ? 'Volume limiter on' : 'Volume limiter off');
           renderControls();
@@ -4102,6 +4187,7 @@
         });
         $('btn-le-confirm').addEventListener('click', async () => {
           const next = !state.le;
+          mutationSeq++;
           closeModal('modal-le');
           transitionConnection('restarting');
           const bar = $('le-progress-bar');
@@ -4114,7 +4200,7 @@
           if (state.demo) {
             setTimeout(() => {
               state.le = next;
-              addLog(`python jbl.py le-audio ${next ? 'on' : 'off'}`, '0x0093 AA B1');
+              addLog(`python jbl.py le-audio ${next ? 'on' : 'off'}`, next ? 'on' : 'off');
               transitionConnection('connected');
               renderAll(true);
               showToast(`LE Audio ${next ? 'on' : 'off'} · headset reconnected`);
@@ -4130,7 +4216,7 @@
                   clearInterval(restartPollTimer);
                   restartPollTimer = null;
                   if (ok) {
-                    addLog(`python jbl.py le-audio ${next ? 'on' : 'off'}`, '0x0093 AA B1');
+                    addLog(`python jbl.py le-audio ${next ? 'on' : 'off'}`, next ? 'on' : 'off');
                     showToast(`LE Audio ${next ? 'on' : 'off'} · headset reconnected`);
                   }
                 }
