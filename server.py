@@ -153,6 +153,7 @@ def get_bluetooth_info(address: str) -> dict[str, Any] | None:
     name = name_m.group(1).strip() if name_m else (alias_m.group(1).strip() if alias_m else address)
     has_airoha = AIROHA_SPP_UUID in out.lower()
     is_tune = bool(re.search(r"tune\s*770nc", name, re.I)) or has_airoha
+    is_jbl = bool(re.search(r"\bjbl\b|tune\s*770", name, re.I)) or is_tune
     return {
         "address": address.upper(),
         "name": name,
@@ -164,6 +165,7 @@ def get_bluetooth_info(address: str) -> dict[str, Any] | None:
         "icon": icon_m.group(1).strip() if icon_m else None,
         "has_airoha_uuid": has_airoha,
         "is_tune_770nc": is_tune,
+        "is_jbl": is_jbl,
     }
 
 
@@ -184,6 +186,8 @@ def list_bluetooth_devices(scan: bool = False) -> list[dict[str, Any]]:
         info = get_bluetooth_info(mac)
         if info is None:
             name = m.group(2).strip()
+            is_tune = bool(re.search(r"tune\s*770nc", name, re.I))
+            is_jbl = bool(re.search(r"\bjbl\b|tune\s*770", name, re.I)) or is_tune
             info = {
                 "address": mac,
                 "name": name,
@@ -194,9 +198,11 @@ def list_bluetooth_devices(scan: bool = False) -> list[dict[str, Any]]:
                 "battery_pct": None,
                 "icon": None,
                 "has_airoha_uuid": False,
-                "is_tune_770nc": bool(re.search(r"tune\s*770nc", name, re.I)),
+                "is_tune_770nc": is_tune,
+                "is_jbl": is_jbl,
             }
-        devices.append(info)
+        if info.get("is_jbl") or info.get("is_tune_770nc") or info.get("has_airoha_uuid"):
+            devices.append(info)
     devices.sort(key=lambda d: (not d["is_tune_770nc"], not d["connected"], not d["paired"], d["name"].lower()))
     return devices
 
@@ -650,7 +656,16 @@ class HeadsetBridge:
 
         def _read(dev: jbl.JBL770NC) -> dict[str, Any]:
             anc = dev.get_anc_mode()
-            anc_code_to_key = {0x00: "off", 0x01: "on", 0x09: "talkthru", 0x0A: "ambient"}
+            anc_code_to_key = {
+                0x00: "off",
+                0x01: "on",
+                0x02: "on",
+                0x03: "on",
+                0x04: "on",
+                0x09: "talkthru",
+                0x0A: "ambient",
+                0x0B: "talkthru",
+            }
             amb = dev.get_ambient_level()
             bat = dev.get_battery()
             eq = dev.get_eq_preset()
@@ -783,9 +798,26 @@ class HeadsetBridge:
             raise ValueError(f"Invalid ANC mode: {mode}")
         if self.demo:
             self._demo_state["anc"] = mode
-            return {"ok": True, "mode": mode}
+            return {"ok": True, "mode": mode, "actual_mode": mode}
         res = self._with_headset(lambda d: d.set_anc_mode(mode))
-        return {"ok": bool(res["ok"]), "mode": mode}
+        after = res.get("after")
+        anc_code_to_key = {
+            0x00: "off",
+            0x01: "on",
+            0x02: "on",
+            0x03: "on",
+            0x04: "on",
+            0x09: "talkthru",
+            0x0A: "ambient",
+            0x0B: "talkthru",
+        }
+        actual_mode = anc_code_to_key.get(after["code"]) if after else None
+        return {
+            "ok": bool(res["ok"]),
+            "mode": actual_mode or mode,
+            "requested": mode,
+            "actual_mode": actual_mode,
+        }
 
     def set_ambient_level(self, level: int) -> dict[str, Any]:
         lvl = max(-10, min(10, int(level)))
@@ -900,7 +932,7 @@ class HeadsetBridge:
             if "maxVol" in patch:
                 st["max_volume"] = bool(patch["maxVol"])
             if "apoOn" in patch or "apo" in patch:
-                mins = max(0, int(patch.get("apo", st["auto_off"]["minutes"])))
+                mins = max(1, min(1080, int(patch.get("apo", st["auto_off"]["minutes"]))))
                 st["auto_off"] = {"enabled": bool(patch.get("apoOn", st["auto_off"]["enabled"])), "minutes": mins, "seconds": mins * 60}
             if "prompts" in patch and patch["prompts"] in ("voice", "tone", "off"):
                 st["voice_prompts"] = patch["prompts"]
@@ -925,7 +957,8 @@ class HeadsetBridge:
             if "maxVol" in patch:
                 dev.set_max_volume(bool(patch["maxVol"]))
             if "apoOn" in patch or "apo" in patch:
-                dev.set_auto_off(bool(patch.get("apoOn", True)), int(patch.get("apo", 30)))
+                mins = max(1, min(1080, int(patch.get("apo", 30))))
+                dev.set_auto_off(bool(patch.get("apoOn", True)), mins)
             if "prompts" in patch and patch["prompts"] in ("voice", "tone", "off"):
                 dev.set_voice_prompts(patch["prompts"])
             if "balOn" in patch or "bal" in patch:
@@ -968,7 +1001,7 @@ class HeadsetBridge:
         return {"ok": True, "max_volume": bool(enabled)}
 
     def set_auto_off(self, enabled: bool, minutes: int = 30) -> dict[str, Any]:
-        mins = max(0, int(minutes))
+        mins = max(1, min(1080, int(minutes)))
         if self.demo:
             self._demo_state["auto_off"] = {"enabled": bool(enabled), "minutes": mins, "seconds": mins * 60}
             return {"ok": True, "auto_off": self._demo_state["auto_off"]}
