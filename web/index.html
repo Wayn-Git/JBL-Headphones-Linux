@@ -8,7 +8,8 @@
   <link rel="apple-touch-icon" href="assets/app-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" /></noscript>
   <style>
     :root {
       --bg: #E9E7E3;
@@ -256,7 +257,7 @@
       background: linear-gradient(180deg, var(--surface-top), var(--surface-bot));
       box-shadow: inset 0 1px 0 #fff, 0 6px 18px rgba(20, 18, 16, 0.06);
       border: 1px solid var(--border-mid);
-      transition: opacity 420ms var(--ease-out);
+      transition: opacity 520ms var(--ease-out);
     }
 
     .nav-indicator {
@@ -286,7 +287,7 @@
       font-size: 14px;
       font-weight: 500;
       color: var(--ink-secondary);
-      transition: color 150ms ease, transform 480ms var(--ease-spring), opacity 380ms var(--ease-out);
+      transition: color 150ms ease, transform 580ms var(--ease-spring), opacity 480ms var(--ease-out);
     }
     .nav-tab[aria-current="page"] { color: #fff; }
 
@@ -320,7 +321,7 @@
       justify-content: flex-end;
       gap: 10px;
       flex-wrap: wrap;
-      transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+      transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out);
     }
 
     .battery-pill {
@@ -359,9 +360,13 @@
       view-transition-name: main-stage;
     }
 
+    .app-main.stage-await .stagger-item {
+      opacity: 0;
+    }
+
     .view-active .stagger-item {
-      animation: staggerRise 380ms var(--ease-out) both;
-      animation-delay: calc(var(--stagger, 0) * 50ms);
+      animation: staggerRise 440ms var(--ease-out) both;
+      animation-delay: calc(var(--stagger, 0) * 55ms);
     }
     @keyframes staggerRise {
       from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
@@ -426,6 +431,7 @@
       color: #fff;
       position: relative;
       overflow: hidden;
+      isolation: isolate;
       border: 1px solid rgba(255, 255, 255, 0.09);
       background:
         radial-gradient(125% 52% at 50% 100%, #b8470f 0%, #6e2b0d 40%, rgba(18, 17, 16, 0) 78%),
@@ -453,6 +459,9 @@
       pointer-events: none;
       mix-blend-mode: overlay;
       opacity: 0.22;
+      will-change: transform;
+      transform: translateZ(0);
+      contain: strict;
     }
 
     /* Live Playing Audio Wave Viewport (matched to card system radii) */
@@ -1321,7 +1330,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="app-main" tabindex="-1">
+    <main id="main-content" class="app-main stage-await" tabindex="-1">
 
       <!-- VIEW 1: CONTROLS -->
       <section id="view-controls" class="controls-grid" aria-label="Headset Controls" hidden style="display:none">
@@ -2239,6 +2248,7 @@
         conn: 'booting',
         splashVisible: true,
         openingActive: true,
+        openingRevealPending: true,
         hydrated: false,
         demo: false,
         syncing: false,
@@ -2330,6 +2340,8 @@
         displayWave: new Array(32).fill(0),
         targetBands: new Array(12).fill(0),
         displayBands: new Array(12).fill(0),
+        ptsX: new Float32Array(97),
+        ptsY: new Float32Array(97),
         counterScale: -1,
         residualScale: 0.04,
         targets: { counterScale: -1, residualScale: 0.04 }
@@ -2382,7 +2394,11 @@
               for (let i = 0; i < 12; i++) acoustic.targetBands[i] = d.bands[i] / 100;
             }
             updateAudioTelemetryHud();
-            if (reducedMotion()) drawAcousticFrame(0.016);
+            if (reducedMotion()) {
+              drawAcousticFrame(0.016);
+            } else if ((acoustic.active || acoustic.level > 0.0005) && !state.wavePaused) {
+              startAcousticLoop();
+            }
           } catch (e) {}
         };
         es.onerror = async () => {
@@ -2425,17 +2441,22 @@
         if (!c) return;
         const rect = c.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
-        acoustic.dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const nextW = Math.round(rect.width * dpr);
+        const nextH = Math.round(rect.height * dpr);
+        if (c.width === nextW && c.height === nextH && acoustic.dpr === dpr) return;
+        acoustic.dpr = dpr;
         acoustic.w = rect.width;
         acoustic.h = rect.height;
-        c.width = Math.round(rect.width * acoustic.dpr);
-        c.height = Math.round(rect.height * acoustic.dpr);
+        c.width = nextW;
+        c.height = nextH;
         drawAcousticFrame(0);
       }
 
       function buildLiveWavePoints(w, cy, maxAmp) {
-        const pts = [];
         const samples = 96;
+        const ptsX = acoustic.ptsX;
+        const ptsY = acoustic.ptsY;
         const b = acoustic.displayBands;
         const wv = acoustic.displayWave;
         const t = acoustic.time;
@@ -2449,7 +2470,7 @@
 
         for (let i = 0; i <= samples; i++) {
           const u = i / samples;
-          const x = u * w;
+          ptsX[i] = u * w;
 
           // Sculptural harmonic decomposition propelled smoothly by live device spectral energy + subtle RMS punch
           const hBass = Math.sin(u * Math.PI * 4.0 - t * 2.3) * (0.28 + bass * 0.72);
@@ -2462,41 +2483,41 @@
           const microPcm = wv[wi] * 0.14;
 
           const composite = (hBass * 0.52 + hMid * 0.34 + hVocal * 0.22 + hTreble * 0.14) * lvl + microPcm * lvl;
-          const clamped = Math.max(-0.92, Math.min(0.92, composite));
-          pts.push([x, cy - clamped * maxAmp]);
+          const clamped = composite > 0.92 ? 0.92 : (composite < -0.92 ? -0.92 : composite);
+          ptsY[i] = cy - clamped * maxAmp;
         }
-        return pts;
       }
 
-      function drawSmoothSpline(ctx, pts, scaleMul, midY, strokeStyle, lineW, fillStyle) {
-        if (pts.length < 2) return;
-        const scaled = pts.map(([x, y]) => [x, midY + (y - midY) * scaleMul]);
+      function traceSpline(ctx, ptsX, ptsY, len, scaleMul, midY) {
         ctx.beginPath();
-        ctx.moveTo(scaled[0][0], scaled[0][1]);
-        for (let i = 1; i < scaled.length - 1; i++) {
-          const xc = (scaled[i][0] + scaled[i + 1][0]) * 0.5;
-          const yc = (scaled[i][1] + scaled[i + 1][1]) * 0.5;
-          ctx.quadraticCurveTo(scaled[i][0], scaled[i][1], xc, yc);
+        const y0 = midY + (ptsY[0] - midY) * scaleMul;
+        ctx.moveTo(ptsX[0], y0);
+        for (let i = 1; i < len - 1; i++) {
+          const xi = ptsX[i];
+          const yi = midY + (ptsY[i] - midY) * scaleMul;
+          const xNext = ptsX[i + 1];
+          const yNext = midY + (ptsY[i + 1] - midY) * scaleMul;
+          ctx.quadraticCurveTo(xi, yi, (xi + xNext) * 0.5, (yi + yNext) * 0.5);
         }
-        const last = scaled[scaled.length - 1];
-        ctx.lineTo(last[0], last[1]);
+        const lastX = ptsX[len - 1];
+        const lastY = midY + (ptsY[len - 1] - midY) * scaleMul;
+        ctx.lineTo(lastX, lastY);
+        return { lastX, lastY };
+      }
+
+      function drawSmoothSpline(ctx, ptsX, ptsY, len, scaleMul, midY, strokeStyle, lineW, fillStyle) {
+        if (len < 2) return;
+        const { lastX } = traceSpline(ctx, ptsX, ptsY, len, scaleMul, midY);
 
         if (fillStyle) {
           ctx.save();
-          ctx.lineTo(last[0], midY);
-          ctx.lineTo(scaled[0][0], midY);
+          ctx.lineTo(lastX, midY);
+          ctx.lineTo(ptsX[0], midY);
           ctx.closePath();
           ctx.fillStyle = fillStyle;
           ctx.fill();
           ctx.restore();
-          ctx.beginPath();
-          ctx.moveTo(scaled[0][0], scaled[0][1]);
-          for (let i = 1; i < scaled.length - 1; i++) {
-            const xc = (scaled[i][0] + scaled[i + 1][0]) * 0.5;
-            const yc = (scaled[i][1] + scaled[i + 1][1]) * 0.5;
-            ctx.quadraticCurveTo(scaled[i][0], scaled[i][1], xc, yc);
-          }
-          ctx.lineTo(last[0], last[1]);
+          traceSpline(ctx, ptsX, ptsY, len, scaleMul, midY);
         }
         ctx.strokeStyle = strokeStyle;
         ctx.lineWidth = lineW;
@@ -2542,20 +2563,31 @@
         ctx.stroke();
 
         const maxAmp = h * 0.36;
-        const pts = buildLiveWavePoints(w, cy, maxAmp);
+        buildLiveWavePoints(w, cy, maxAmp);
+        const ptsX = acoustic.ptsX;
+        const ptsY = acoustic.ptsY;
+        const len = ptsX.length;
 
         // 1. Live playing device audio wave (#cfc8be)
-        drawSmoothSpline(ctx, pts, 1.0, cy, 'rgba(207, 200, 190, 0.86)', 1.6, 'rgba(207, 200, 190, 0.08)');
+        drawSmoothSpline(ctx, ptsX, ptsY, len, 1.0, cy, 'rgba(207, 200, 190, 0.86)', 1.6, 'rgba(207, 200, 190, 0.08)');
 
         // 2. Inverted anti-phase counter-wave (#FF4D00)
         if (Math.abs(acoustic.counterScale) > 0.015) {
-          drawSmoothSpline(ctx, pts, acoustic.counterScale, cy, 'rgba(255, 77, 0, 0.96)', 2.0, 'rgba(255, 77, 0, 0.16)');
+          drawSmoothSpline(ctx, ptsX, ptsY, len, acoustic.counterScale, cy, 'rgba(255, 77, 0, 0.96)', 2.0, 'rgba(255, 77, 0, 0.16)');
         }
 
         // 3. Resultant residual wave reaching the ear (#f4efe8)
-        drawSmoothSpline(ctx, pts, acoustic.residualScale, cy, 'rgba(244, 239, 232, 0.92)', 2.0, null);
+        drawSmoothSpline(ctx, ptsX, ptsY, len, acoustic.residualScale, cy, 'rgba(244, 239, 232, 0.92)', 2.0, null);
 
         ctx.restore();
+      }
+
+      function acousticNeedsFrame() {
+        const modeSettled =
+          Math.abs(acoustic.counterScale - acoustic.targets.counterScale) < 0.001 &&
+          Math.abs(acoustic.residualScale - acoustic.targets.residualScale) < 0.001;
+        if (state.wavePaused) return !modeSettled;
+        return !modeSettled || acoustic.active || acoustic.level > 0.0005;
       }
 
       function startAcousticLoop() {
@@ -2564,10 +2596,14 @@
         function tick(now) {
           const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
           last = now;
-          if (state.conn === 'connected' && state.view === 'controls') {
+          if (!document.hidden && state.conn === 'connected' && state.view === 'controls') {
             drawAcousticFrame(dt);
           }
-          acoustic.raf = requestAnimationFrame(tick);
+          if (acousticNeedsFrame()) {
+            acoustic.raf = requestAnimationFrame(tick);
+          } else {
+            acoustic.raf = null;
+          }
         }
         acoustic.raf = requestAnimationFrame(tick);
       }
@@ -2603,7 +2639,7 @@
       }
 
       function withViewTransition(fn) {
-        if (!reducedMotion() && typeof document.startViewTransition === 'function' && !state.splashVisible && !state.openingActive) {
+        if (!reducedMotion() && typeof document.startViewTransition === 'function' && !state.splashVisible && !state.openingActive && state.conn !== 'booting') {
           document.startViewTransition(fn);
         } else {
           fn();
@@ -2687,12 +2723,16 @@
 
         if (reducedMotion()) {
           if (splashSettleAnim) { try { splashSettleAnim.cancel(); } catch {} }
+          state.openingRevealPending = false;
+          $('main-content').classList.remove('stage-await');
           dock.classList.remove('dock-hidden');
           actions.classList.remove('actions-hidden');
           navLogo.classList.remove('dock-await');
           curtain.hidden = true;
           logo.hidden = true;
           state.openingActive = false;
+          const activeSection = document.querySelector('#main-content > section:not([hidden])');
+          if (activeSection) replayStagger(activeSection);
           document.documentElement.classList.add('vt-ready');
           return;
         }
@@ -2717,9 +2757,9 @@
 
         // 1. Expand portal cleanly past the header BEFORE the black logo ascends through open cream space
         const holeStart = performance.now();
-        const holeDur = 460;
+        const holeDur = 660;
         function stepHole(now) {
-          const p = Math.min(1, (now - holeStart) / holeDur);
+          const p = Math.max(0, Math.min(1, (now - holeStart) / holeDur));
           const eased = 1 - Math.pow(1 - p, 3);
           const size = eased * maxHoleVb;
           const half = size / 2;
@@ -2738,12 +2778,12 @@
         requestAnimationFrame(stepHole);
 
         // 2. Smooth front-layered ascent (z-index 999) + vivid radial black -> #FF4D00 color sweep
-        const ascentDelay = 190;
+        const ascentDelay = 260;
         const flight = logo.animate([
           { transform: 'translate3d(0px, 0px, 0) scale(1)', boxShadow: '0 24px 54px rgba(0, 0, 0, 0.42)' },
           { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, boxShadow: '0 4px 12px rgba(255, 77, 0, 0.24)' }
         ], {
-          duration: 680,
+          duration: 920,
           delay: ascentDelay,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           fill: 'forwards'
@@ -2753,26 +2793,28 @@
           { clipPath: 'circle(0% at 50% 68%)' },
           { clipPath: 'circle(145% at 50% 68%)' }
         ], {
-          duration: 540,
-          delay: ascentDelay + 30,
+          duration: 740,
+          delay: ascentDelay + 45,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
           fill: 'forwards'
         });
 
         setTimeout(() => {
+          state.openingRevealPending = false;
+          $('main-content').classList.remove('stage-await');
           dock.classList.remove('dock-hidden');
           actions.classList.remove('actions-hidden');
           positionNavIndicator(true);
           const activeSection = document.querySelector('#main-content > section:not([hidden])');
           if (activeSection) replayStagger(activeSection);
           requestAnimationFrame(resizeAcousticCanvas);
-        }, ascentDelay + 100);
+        }, ascentDelay + 160);
 
         try { await flight.finished; } catch (e) {}
-        navLogo.classList.remove('dock-await');
-        positionNavIndicator(true);
         requestAnimationFrame(() => {
+          navLogo.classList.remove('dock-await');
           logo.hidden = true;
+          positionNavIndicator(true);
           state.openingActive = false;
           document.documentElement.classList.add('vt-ready');
         });
@@ -2834,6 +2876,12 @@
             state.config = Object.assign({}, state.config, d.config || {});
             state.capabilities = Object.assign({}, state.capabilities, d.capabilities || {});
             state.scene = state.config.active_scene || null;
+            if (Array.isArray(state.config.custom_scenes) && state.config.custom_scenes.length > 0) {
+              state.customScenes = state.config.custom_scenes;
+              saveLS('jbl_custom_scenes_v3', state.customScenes);
+            } else if (state.customScenes.length > 0) {
+              apiPost('/api/config', { custom_scenes: state.customScenes });
+            }
             setupAutoPoll();
             return true;
           }
@@ -3194,6 +3242,7 @@
 
       function renderConnectionView(retrigger = false) {
         const ok = state.conn === 'connected';
+        const allowStagger = retrigger && !state.splashVisible && !state.openingRevealPending;
         const viewMap = {
           controls: $('view-controls'),
           eq: $('view-eq'),
@@ -3204,7 +3253,7 @@
           const active = ok && state.view === k;
           el.hidden = !active;
           el.style.display = active ? (k === 'controls' ? 'grid' : 'flex') : 'none';
-          if (active && retrigger) replayStagger(el);
+          if (active && allowStagger) replayStagger(el);
         });
 
         const stateMap = {
@@ -3218,7 +3267,7 @@
           const active = state.conn === key;
           el.hidden = !active;
           el.style.display = active ? 'flex' : 'none';
-          if (active && retrigger) replayStagger(el);
+          if (active && allowStagger) replayStagger(el);
         });
 
         if (state.conn === 'disconnected' && state.lastErrorDevice) {
@@ -3230,6 +3279,39 @@
         }
         if (state.conn === 'searching') {
           $('scan-label').textContent = state.scanning ? 'Scanning Bluetooth Classic…' : 'No active Tune 770NC link';
+        }
+      }
+
+      function renderBalance() {
+        const bOn = state.balOn ? state.bal : 0;
+        $('sw-balance').setAttribute('aria-checked', String(state.balOn));
+        $('balance-body').style.opacity = state.balOn ? '1' : '0.42';
+        const slider = $('slider-balance');
+        slider.disabled = !state.balOn;
+        slider.value = String(bOn);
+        const vPct = ((bOn + 10) / 20) * 100;
+        const lo = Math.min(50, vPct);
+        const hi = Math.max(50, vPct);
+        slider.style.setProperty('--acc', A);
+        slider.style.setProperty('--trk', `linear-gradient(90deg,#DDD9D3 0 ${lo}%,${A} ${lo}% ${hi}%,#DDD9D3 ${hi}% 100%)`);
+        $('balance-label').textContent = bOn === 0 ? 'Center' : (bOn < 0 ? `L ${Math.abs(bOn)}` : `R ${bOn}`);
+        $('balance-raw').textContent = `raw ${100 + bOn}`;
+
+        const levL = bOn > 0 ? 1 - bOn * 0.06 : 1;
+        const levR = bOn < 0 ? 1 + bOn * 0.06 : 1;
+        $('cup-left').style.transform = `scaleY(${levL.toFixed(3)})`;
+        $('cup-left').style.background = bOn < 0 ? A : '#141210';
+        $('cup-right').style.transform = `scaleY(${levR.toFixed(3)})`;
+        $('cup-right').style.background = bOn > 0 ? A : '#141210';
+
+        const detents = $('balance-detents').children;
+        for (let i = 0; i < detents.length; i++) {
+          const n = Number(detents[i].dataset.n);
+          const major = n % 5 === 0;
+          const active = state.balOn && ((bOn > 0 && n > 0 && n <= bOn) || (bOn < 0 && n < 0 && n >= bOn));
+          const near = state.balOn && Math.abs(n - bOn) <= 1;
+          detents[i].style.background = active ? A : (major ? '#8E8983' : '#C2BDB6');
+          detents[i].style.transform = near ? 'scaleY(1.3)' : 'scaleY(1)';
         }
       }
 
@@ -3263,37 +3345,7 @@
           btn.setAttribute('aria-checked', String(btn.dataset.anc === state.anc));
         });
 
-        // Sound Balance
-        const bOn = state.balOn ? state.bal : 0;
-        $('sw-balance').setAttribute('aria-checked', String(state.balOn));
-        $('balance-body').style.opacity = state.balOn ? '1' : '0.42';
-        const slider = $('slider-balance');
-        slider.disabled = !state.balOn;
-        slider.value = String(bOn);
-        const vPct = ((bOn + 10) / 20) * 100;
-        const lo = Math.min(50, vPct);
-        const hi = Math.max(50, vPct);
-        slider.style.setProperty('--acc', A);
-        slider.style.setProperty('--trk', `linear-gradient(90deg,#DDD9D3 0 ${lo}%,${A} ${lo}% ${hi}%,#DDD9D3 ${hi}% 100%)`);
-        $('balance-label').textContent = bOn === 0 ? 'Center' : (bOn < 0 ? `L ${Math.abs(bOn)}` : `R ${bOn}`);
-        $('balance-raw').textContent = `raw ${100 + bOn}`;
-
-        const levL = bOn > 0 ? 1 - bOn * 0.06 : 1;
-        const levR = bOn < 0 ? 1 + bOn * 0.06 : 1;
-        $('cup-left').style.transform = `scaleY(${levL.toFixed(3)})`;
-        $('cup-left').style.background = bOn < 0 ? A : '#141210';
-        $('cup-right').style.transform = `scaleY(${levR.toFixed(3)})`;
-        $('cup-right').style.background = bOn > 0 ? A : '#141210';
-
-        const detents = $('balance-detents').children;
-        for (let i = 0; i < detents.length; i++) {
-          const n = Number(detents[i].dataset.n);
-          const major = n % 5 === 0;
-          const active = state.balOn && ((bOn > 0 && n > 0 && n <= bOn) || (bOn < 0 && n < 0 && n >= bOn));
-          const near = state.balOn && Math.abs(n - bOn) <= 1;
-          detents[i].style.background = active ? A : (major ? '#8E8983' : '#C2BDB6');
-          detents[i].style.transform = near ? 'scaleY(1.3)' : 'scaleY(1)';
-        }
+        renderBalance();
 
         // VoiceAware
         $('sw-voiceaware').setAttribute('aria-checked', String(state.vaOn));
@@ -3548,6 +3600,7 @@
               state.customScenes = state.customScenes.filter((x) => x.id !== d.id);
               if (state.scene === d.id) state.scene = null;
               saveLS('jbl_custom_scenes_v3', state.customScenes);
+              saveConfig({ custom_scenes: state.customScenes, active_scene: state.scene });
               renderScenes();
               showToast(`Removed ${d.name}`);
             });
@@ -3610,6 +3663,11 @@
           row.append(infoCol, btn);
           return row;
         };
+
+        const devScanBtn = $('btn-bt-scan');
+        if (devScanBtn) devScanBtn.disabled = state.scanning;
+        const stateScanBtn = $('btn-scan-again');
+        if (stateScanBtn) stateScanBtn.disabled = state.scanning;
 
         const devList = $('dev-bt-list');
         if (devList) {
@@ -3818,6 +3876,7 @@
           btn.setAttribute('aria-pressed', String(state.wavePaused));
           btn.setAttribute('aria-label', state.wavePaused ? 'Resume wave motion' : 'Pause wave motion');
           updateAudioTelemetryHud();
+          if (!state.wavePaused) startAcousticLoop();
         });
         window.addEventListener('resize', () => positionNavIndicator(true));
         document.fonts?.ready?.then(() => positionNavIndicator(true));
@@ -3851,7 +3910,7 @@
           const n = parseInt(e.target.value, 10);
           if (isNaN(n)) return;
           state.bal = n;
-          renderControls();
+          renderBalance();
           if (balSendTimer) clearTimeout(balSendTimer);
           balSendTimer = setTimeout(() => {
             apiPost('/api/balance', { enabled: true, offset: state.bal });
@@ -4054,7 +4113,7 @@
           state.customScenes.push(newSc);
           state.scene = newSc.id;
           saveLS('jbl_custom_scenes_v3', state.customScenes);
-          saveConfig({ active_scene: newSc.id });
+          saveConfig({ active_scene: newSc.id, custom_scenes: state.customScenes });
           addLog(`scene save "${name}"`, 'saved');
           closeModal('modal-scene');
           renderScenes();
@@ -4126,7 +4185,9 @@
                 saveLS('jbl_custom_scenes_v3', state.customScenes);
               }
               if (parsed.config && typeof parsed.config === 'object') {
-                await saveConfig(parsed.config);
+                await saveConfig({ ...parsed.config, custom_scenes: state.customScenes });
+              } else if (Array.isArray(parsed.customScenes)) {
+                await saveConfig({ custom_scenes: state.customScenes });
               }
               if (parsed.settings && typeof parsed.settings === 'object') {
                 await applyScene({ id: state.scene, name: 'Backup', p: parsed.settings }, true);
@@ -4241,12 +4302,12 @@
               { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.82)' },
               { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
             ],
-            { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
           );
         }
 
-        const minHold = new Promise((r) => setTimeout(r, reducedMotion() ? 60 : 320));
-        const maxWait = new Promise((r) => setTimeout(r, reducedMotion() ? 180 : 720));
+        const minHold = new Promise((r) => setTimeout(r, reducedMotion() ? 60 : 480));
+        const maxWait = new Promise((r) => setTimeout(r, reducedMotion() ? 180 : 960));
 
         const cfgTask = loadConfig().then((cfgOk) => {
           if (!cfgOk) {
