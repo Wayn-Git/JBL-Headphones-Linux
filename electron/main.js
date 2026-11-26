@@ -183,7 +183,6 @@ function createWindow(url, backendDir, devtools) {
     height,
     minWidth: 900,
     minHeight: 620,
-    fullscreen: true,
     show: false,
     title: 'Tune 770NC — Control Center',
     backgroundColor: '#11100E',
@@ -214,6 +213,7 @@ function createWindow(url, backendDir, devtools) {
   });
 
   win.once('ready-to-show', () => {
+    win.maximize();
     win.show();
     if (devtools) {
       win.webContents.openDevTools({ mode: 'detach' });
