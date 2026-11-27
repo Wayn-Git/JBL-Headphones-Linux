@@ -77,9 +77,36 @@
 
     html {
       scroll-padding-block-start: 88px;
-      scrollbar-gutter: stable;
+      background: var(--bg);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(120, 114, 106, 0.32) transparent;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+    }
+    html.is-disconnected-view {
+      background: #12100E;
+      overflow: hidden;
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(120, 114, 106, 0.28);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(120, 114, 106, 0.48);
+    }
+    html.is-disconnected-view ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    html.is-disconnected-view ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.34);
     }
 
     body {
@@ -307,7 +334,125 @@
       view-transition-name: app-header-bar;
     }
 
-    .header-spacer { min-width: 0; }
+    html:not(.is-electron) .win-only {
+      display: none !important;
+    }
+    html.is-electron .app-header {
+      max-width: none;
+      padding: 10px 24px 8px;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+    html.is-electron .nav-dock,
+    html.is-electron .header-actions,
+    html.is-electron .win-lights {
+      -webkit-app-region: no-drag;
+    }
+
+    .win-left {
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+    .win-controls-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+    .win-lights {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    .win-dot {
+      width: 12px;
+      height: 12px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      position: relative;
+      transition: transform 140ms var(--ease-spring), background-color 160ms ease, box-shadow 160ms ease;
+    }
+    .win-dot svg {
+      opacity: 0;
+      transform: scale(0.75);
+      transition: opacity 120ms ease, transform 160ms var(--ease-spring);
+      pointer-events: none;
+    }
+    .win-lights:hover .win-dot svg,
+    .win-dot:focus-visible svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .win-dot:active {
+      transform: scale(0.88);
+    }
+    .win-close {
+      background: #FF5F57;
+      color: rgba(77, 10, 8, 0.85);
+      box-shadow: inset 0 0 0 0.5px rgba(212, 52, 44, 0.42);
+    }
+    .win-min {
+      background: #FEBC2E;
+      color: rgba(94, 58, 4, 0.85);
+      box-shadow: inset 0 0 0 0.5px rgba(208, 144, 24, 0.42);
+    }
+    .win-max {
+      background: #28C840;
+      color: rgba(8, 72, 20, 0.85);
+      box-shadow: inset 0 0 0 0.5px rgba(24, 158, 44, 0.42);
+    }
+    html.is-win-unfocused .win-lights:not(:hover) .win-dot {
+      background: rgba(21, 20, 18, 0.14);
+      box-shadow: inset 0 0 0 0.5px rgba(21, 20, 18, 0.08);
+    }
+    html.is-win-unfocused.is-disconnected-view .win-lights:not(:hover) .win-dot {
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+    }
+    .win-brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 28px;
+      padding: 0 11px 0 9px;
+      border-radius: 999px;
+      background: rgba(250, 248, 245, 0.72);
+      border: 1px solid rgba(21, 20, 18, 0.07);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      color: var(--ink-secondary);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+    }
+    .win-brand-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: #22A45A;
+      box-shadow: 0 0 0 2px rgba(34, 164, 90, 0.16);
+      flex: none;
+      transition: background-color 200ms ease, box-shadow 200ms ease;
+    }
+    body.is-disconnected-view .win-brand-chip {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: rgba(244, 239, 232, 0.86);
+    }
+    body.is-disconnected-view .win-brand-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 2px rgba(255, 79, 0, 0.25);
+    }
+    @media (max-width: 1080px) {
+      .win-brand-chip { display: none; }
+    }
 
     .nav-dock {
       position: relative;
@@ -3199,8 +3344,22 @@
       transform: translateY(0);
     }
 
-    /* Connection State Screens (Full-viewport grainy gradient, no top bar) */
-    body.is-disconnected-view .app-header {
+    /* Connection State Screens (Full-viewport grainy gradient, unified dark frameless bar in Electron) */
+    html:not(.is-electron) body.is-disconnected-view .app-header {
+      display: none !important;
+    }
+    html.is-electron body.is-disconnected-view .app-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 320;
+      min-height: 52px;
+      padding: 10px 20px;
+      background: transparent;
+    }
+    html.is-electron body.is-disconnected-view .nav-dock,
+    html.is-electron body.is-disconnected-view .header-actions {
       display: none !important;
     }
     body.is-disconnected-view .app-main {
@@ -3211,12 +3370,12 @@
       position: fixed;
       inset: 0;
       z-index: 40;
-      width: 100vw;
+      width: 100%;
       min-height: 100dvh;
       overflow-y: auto;
       border-radius: 0;
       color: #fff;
-      padding: 48px 28px;
+      padding: 64px 28px 48px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -3555,16 +3714,16 @@
 
     @media (min-width: 901px) and (max-width: 1140px) {
       .app-header { grid-template-columns: auto minmax(0, 1fr); }
-      .header-spacer { display: none; }
+      html:not(.is-electron) .win-left { display: none; }
+      html.is-electron .app-header { grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; padding: 10px 16px 8px; }
       .nav-dock { justify-self: start; }
-      .nav-tab { width: 104px; }
+      .nav-tab { width: 100px; }
       .switcher-wrap { min-width: 0; }
       .switcher-btn { max-width: 170px; }
     }
 
     @media (max-width: 900px) {
       html {
-        scrollbar-gutter: auto;
         scroll-padding-block-start: 72px;
       }
       body { overflow-x: clip; }
@@ -3577,7 +3736,8 @@
         padding: 12px 18px;
         gap: 10px;
       }
-      .header-spacer { display: none; }
+      html:not(.is-electron) .win-left { display: none; }
+      html.is-electron .app-header { grid-template-columns: auto 1fr; }
       .header-actions { justify-content: flex-end; gap: 8px; }
       .battery-pill, .switcher-btn { height: 44px; min-height: 44px; padding: 0 14px; }
       .refresh-btn { width: 44px; height: 44px; }
@@ -4341,8 +4501,26 @@
 
   <div id="app-shell" class="app-shell">
     <!-- Top Header -->
-    <header class="app-header">
-      <div class="header-spacer" aria-hidden="true"></div>
+    <header id="app-header" class="app-header">
+      <div id="win-left" class="win-left">
+        <div class="win-controls-wrap win-only" aria-label="Window controls">
+          <div class="win-lights" role="group" aria-label="Window actions">
+            <button id="btn-win-close" class="win-dot win-close" type="button" aria-label="Close window" title="Close">
+              <svg width="7" height="7" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>
+            </button>
+            <button id="btn-win-min" class="win-dot win-min" type="button" aria-label="Minimize window" title="Minimize">
+              <svg width="7" height="7" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 5h6"/></svg>
+            </button>
+            <button id="btn-win-max" class="win-dot win-max" type="button" aria-label="Maximize or restore window" title="Maximize">
+              <svg width="7" height="7" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7L7 3M4.2 3H7v2.8M5.8 7H3V4.2"/></svg>
+            </button>
+          </div>
+          <div class="win-brand-chip" aria-hidden="true">
+            <span class="win-brand-dot"></span>
+            <span class="win-brand-name">Tune 770NC</span>
+          </div>
+        </div>
+      </div>
 
       <nav id="nav-dock" class="nav-dock dock-hidden" aria-label="Main">
         <span id="nav-indicator" class="nav-indicator" aria-hidden="true"></span>
@@ -5307,7 +5485,7 @@
             <div id="card-app-update" class="card card-hover stagger-item" style="--stagger:3;gap:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
                 <h2 class="card-title">App &amp; Updates</h2>
-                <span id="upd-version-pill" class="mono" style="font-size:11px;padding:3px 9px;border-radius:999px;background:var(--well-alt);color:var(--ink-secondary)">v1.1.0</span>
+                <span id="upd-version-pill" class="mono" style="font-size:11px;padding:3px 9px;border-radius:999px;background:var(--well-alt);color:var(--ink-secondary)">v1.1.1</span>
               </div>
               <div id="upd-status-text" style="font-size:13px;line-height:1.45;color:var(--ink-muted)">Automatically checks for updates on launch.</div>
               <div id="upd-progress-track" class="vg-progress-track" aria-hidden="true" hidden>
@@ -5434,22 +5612,23 @@
         </div>
       </section>
 
-      <!-- CONNECTION STATE 3: BUSY (ERRNO 111) -->
+      <!-- CONNECTION STATE 3: BUSY (ERRNO 111 / ERRNO 16) -->
       <section id="state-busy" class="state-stage" aria-label="Another device has the controls" hidden style="display:none">
         <div class="stagger-item" style="--stagger:0;display:flex;align-items:center;gap:10px">
           <span class="mono" style="font-size:12px;color:#B9B2A9">RFCOMM channel 21</span>
-          <span class="mono" style="font-size:12px;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:700">busy · Errno 111</span>
+          <span id="busy-code-pill" class="mono" style="font-size:12px;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:700">busy · Errno 111</span>
         </div>
-        <div class="state-terminal stagger-item" style="--stagger:1">
+        <div id="busy-terminal" class="state-terminal stagger-item" style="--stagger:1">
           <div><span style="color:#FF6A2B">$</span> adb shell am force-stop jbl.stc.com</div>
           <div><span style="color:#FF6A2B">$</span> sleep 2</div>
           <div><span style="color:#FF6A2B">$</span> python jbl.py status</div>
         </div>
         <div class="stagger-item" style="--stagger:2">
-          <h2 style="margin:0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Another app holds the link</h2>
-          <p style="margin:12px auto 0;max-width:500px;font-size:16px;line-height:1.5;color:#B9B2A9">The JBL phone app is using RFCOMM channel 21. Force-stop the app on your phone or briefly disconnect it, then retry.</p>
+          <h2 id="busy-title" style="margin:0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Another app holds the link</h2>
+          <p id="busy-desc" style="margin:12px auto 0;max-width:500px;font-size:16px;line-height:1.5;color:#B9B2A9">The JBL phone app is using RFCOMM channel 21. Force-stop the app on your phone or briefly disconnect it, then retry.</p>
         </div>
         <div class="stagger-item state-actions" style="--stagger:3;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button id="btn-busy-reclaim" class="btn bo" type="button" hidden>Take over link</button>
           <button id="btn-busy-adb" class="btn bo" type="button" hidden>Force-stop JBL app</button>
           <button id="btn-busy-retry" class="btn bw" type="button">Retry connection</button>
           <button id="btn-busy-copy" class="btn bg" type="button">Copy commands</button>
@@ -5660,6 +5839,9 @@
 
   <script>
     (function () {
+      if (window.jblDesktop?.isElectron) {
+        document.documentElement.classList.add('is-electron');
+      }
       const A = '#FF4D00';
       const VIEWS = ['controls', 'eq', 'scenes', 'device'];
       const VIEW_TITLES = {
@@ -5806,7 +5988,7 @@
         bluezWatchdog: false,
         appUpdate: {
           status: 'idle',
-          currentVersion: '1.1.0',
+          currentVersion: '1.1.1',
           availableVersion: null,
           progress: 0,
           autoUpdate: true,
@@ -5834,6 +6016,7 @@
         lastErrorDevice: null,
         lastErrorCode: null,
         lastErrorMsg: '',
+        lastErrorMeta: null,
         battery: null,
         displayedBattery: null,
         colorId: null,
@@ -6785,6 +6968,7 @@
         state.lastErrorCode = code;
         state.lastErrorMsg = d.error || 'Headset unreachable';
         state.lastErrorDevice = d.device || null;
+        state.lastErrorMeta = d || null;
         if (code === 'busy') {
           transitionConnection('busy');
         } else if (code === 'not_connected') {
@@ -7883,6 +8067,7 @@
 
       function renderConnectionView(retrigger = false) {
         const ok = state.conn === 'connected';
+        document.documentElement.classList.toggle('is-disconnected-view', !ok);
         document.body.classList.toggle('is-disconnected-view', !ok);
         const themeMeta = document.querySelector('meta[name="theme-color"]');
         if (themeMeta) themeMeta.setAttribute('content', ok ? '#ECE9E4' : '#12100E');
@@ -7936,7 +8121,32 @@
           }
         }
         if (state.conn === 'busy') {
-          $('btn-busy-adb').hidden = !state.capabilities.adb;
+          const meta = state.lastErrorMeta || {};
+          const isLocalBusy = Boolean(meta.local_busy || meta.errno === 16);
+          const pill = $('busy-code-pill');
+          const title = $('busy-title');
+          const desc = $('busy-desc');
+          const term = $('busy-terminal');
+          const reclaimBtn = $('btn-busy-reclaim');
+          const adbBtn = $('btn-busy-adb');
+          const copyBtn = $('btn-busy-copy');
+          if (isLocalBusy) {
+            if (pill) pill.textContent = 'busy · Errno 16';
+            if (title) title.textContent = meta.local_busy ? 'Another bridge holds the link' : 'Bluetooth socket is busy';
+            if (desc) desc.textContent = state.lastErrorMsg || 'Another local bridge or Bluetooth session is holding RFCOMM channel 21.';
+            if (term) term.hidden = true;
+            if (reclaimBtn) reclaimBtn.hidden = !meta.local_busy;
+            if (adbBtn) adbBtn.hidden = true;
+            if (copyBtn) copyBtn.hidden = true;
+          } else {
+            if (pill) pill.textContent = 'busy · Errno 111';
+            if (title) title.textContent = 'Another app holds the link';
+            if (desc) desc.textContent = 'The JBL phone app is using RFCOMM channel 21. Force-stop the app on your phone or briefly disconnect it, then retry.';
+            if (term) term.hidden = false;
+            if (reclaimBtn) reclaimBtn.hidden = true;
+            if (adbBtn) adbBtn.hidden = !state.capabilities.adb;
+            if (copyBtn) copyBtn.hidden = false;
+          }
         }
         if (state.conn === 'searching') {
           $('scan-label').textContent = state.scanning ? 'Scanning Bluetooth Classic…' : 'No active Tune 770NC link';
@@ -9101,7 +9311,7 @@
         const actBtn = $('btn-upd-action');
         if (!pill || !txt || !checkBtn || !actBtn) return;
 
-        const ver = u.currentVersion || '1.1.0';
+        const ver = u.currentVersion || '1.1.1';
         pill.textContent = u.status === 'ready' && u.availableVersion ? `v${ver} → v${u.availableVersion}` : `v${ver}`;
         pill.style.background = u.status === 'ready' ? 'var(--success-bg)' : (u.status === 'available' ? 'rgba(255, 79, 0, 0.14)' : 'var(--well-alt)');
         pill.style.color = u.status === 'ready' ? 'var(--success-ink)' : (u.status === 'available' ? '#A83200' : 'var(--ink-secondary)');
@@ -11467,6 +11677,15 @@
           transitionConnection('searching');
         });
         $('btn-busy-retry').addEventListener('click', () => syncFromHeadset({ silent: false }));
+        $('btn-busy-reclaim')?.addEventListener('click', async () => {
+          showToast('Taking over Bluetooth link…', { type: 'info' });
+          const res = await apiPost('/api/bridge/reclaim', {});
+          if (res && res.ok) {
+            setTimeout(() => syncFromHeadset({ silent: false }), 350);
+          } else {
+            showToast(res?.error || 'Could not reclaim Bluetooth link', { type: 'error' });
+          }
+        });
         $('btn-busy-adb').addEventListener('click', async () => {
           showToast('Stopping JBL app on phone…');
           const res = await apiPost('/api/adb/force-stop', {});
@@ -11569,7 +11788,28 @@
         await cfgTask;
       }
 
+      function initWindowChrome() {
+        const winApi = window.jblDesktop?.window;
+        if (!winApi) return;
+        const applyWinState = (st) => {
+          if (!st || typeof st !== 'object') return;
+          document.documentElement.classList.toggle('is-win-unfocused', st.focused === false);
+          document.documentElement.classList.toggle('is-win-maximized', Boolean(st.maximized));
+        };
+        winApi.onStateChange(applyWinState);
+        winApi.getState().then(applyWinState).catch(() => {});
+
+        $('btn-win-close')?.addEventListener('click', () => winApi.close());
+        $('btn-win-min')?.addEventListener('click', () => winApi.minimize());
+        $('btn-win-max')?.addEventListener('click', () => winApi.toggleMaximize());
+        $('app-header')?.addEventListener('dblclick', (e) => {
+          if (e.target.closest('button, select, input, .nav-dock, .header-actions, .win-lights')) return;
+          winApi.toggleMaximize();
+        });
+      }
+
       initStaticDOM();
+      initWindowChrome();
       enhanceSelects();
       initTooltips();
       initAcousticCanvas();
