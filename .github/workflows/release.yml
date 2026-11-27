@@ -195,11 +195,10 @@ jobs:
           import json, sys
           ver, tag, repo = sys.argv[1:4]
           m = json.load(open("latest.json", encoding="utf-8"))
-          print(f"## JBL Tune 770NC Control Center {tag}\n")
-          print(f"Desktop AppImage (`x86_64`) with background auto-updates enabled.\n")
-          print("### Changes")
-          print(m.get("notes") or "- Automated build release")
-          print("\n### One-command Linux install / update")
+          print(f"Linux desktop AppImage (`x86_64`) with background SHA-256 auto-updates.\n")
+          print("### What's Changed")
+          print(m.get("notes") or "- Automated release build")
+          print("\n### Install / Update")
           print("```bash")
           print(f"curl -fsSL https://raw.githubusercontent.com/{repo}/main/install.sh | bash")
           print("```")
@@ -209,7 +208,7 @@ jobs:
               "${APPIMAGE_FILE}.sha256" \
               "latest.json" \
               --target "${GITHUB_SHA}" \
-              --title "${TAG} — JBL Tune 770NC Control Center" \
+              --title "Tune 770NC Control Center ${TAG}" \
               --notes-file "${BODY_FILE}" \
               --latest
             rm -f "${BODY_FILE}"
