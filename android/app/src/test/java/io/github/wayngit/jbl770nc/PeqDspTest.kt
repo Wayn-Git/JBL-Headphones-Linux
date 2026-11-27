@@ -1,0 +1,79 @@
+package io.github.wayngit.jbl770nc
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PeqDspTest {
+
+    private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun studioPresetMatchesJblPyBitForBit() {
+        val spec = PeqDsp.OFFICIAL_PRESETS.getValue("studio")
+        val bands = PeqDsp.normalizeBands(
+            freqs = PeqDsp.STANDARD_FREQS,
+            gains = spec.gains,
+            qs = List(10) { 1.0 }
+        )
+        val synth = PeqDsp.synthesizePayloads(bands)
+        val ui = PeqDsp.buildUiData(bands)
+        val ext = PeqDsp.buildUiExtData(spec.category, spec.payloadId)
+
+        val expectedRtHex =
+            "0102000000010067000a00906b0022a79400fc206b0079538000f0587f00cdff7f00ff8d8000cae77e00229e8000d8c57e0007ff7f00ff1681004fdd7d00af378100539b7d00a6ff7f00ff518200ac857b0080518200ac857b0080ff7f00ffb684005b337700cdb684005b337700cdff7f00ffb289003a076f0092b289003a076f0092ff7f00ff4c9400ab736000b84c9400ab736000b8ff7f00ff20ab00719c49004720ab00719c490047ff7f00ff3adb00bd083000563adb00bd08300056ff7f00ff653c004d903900cb653c004d903900cbc004000c020067000a00906b0022a3940069296b00874d80001c667f005bff7f00ff82800037fd7e00dd918000e4de7e0081ff7f00ffff80007d097e00bb1d8100ddcc7d00f8ff7f00ff208200b4e17b001e208200b4e17b001eff7f00ff51840092e47700bc51840092e47700bcff7f00ffde8800af507000f4de8800af507000f4ff7f00ff87920037aa6200c887920037aa6200c8ff7f00ff51a700aacc4c00cd51a700aacc4c00cdff7f00ff56d300bfa532000556d300bfa5320005ff7f00ffa92c0041a5320005a92c0041a5320005c0040040"
+        val expectedUiHex =
+            "01000000000102800c000038ffffff800c0000640000000102001900009cffffff00190000640000000102d43000009cffffffd4300000640000000102a861000000000000a861000064000000010250c300000000000050c30000640000000102a086010000000000a0860100640000000102400d030000000000400d0300640000000102801a060000000000801a060064000000010200350c000000000000350c00640000000102006a180000000000006a180064000000"
+        val expectedExtHex = "070000001400000080bb00000a0000000000"
+
+        assertEquals(425, synth.realtimePayload.size)
+        assertEquals(424, synth.saveCoefPayload.size)
+        assertEquals(expectedRtHex, synth.realtimePayload.toHex())
+        assertEquals(expectedRtHex.substring(2), synth.saveCoefPayload.toHex())
+        assertEquals(expectedUiHex, ui.toHex())
+        assertEquals(expectedExtHex, ext.toHex())
+        assertEquals("studio", PeqDsp.identifyPreset(PeqDsp.parseUiData(ui)!!, 3))
+    }
+
+    @Test
+    fun extremeBassAndVocalPresetsMatchJblPyBitForBit() {
+        val eb = PeqDsp.OFFICIAL_PRESETS.getValue("extreme_bass")
+        val ebBands = PeqDsp.normalizeBands(freqs = PeqDsp.STANDARD_FREQS, gains = eb.gains, qs = List(10) { 1.0 })
+        val ebSynth = PeqDsp.synthesizePayloads(ebBands)
+        val ebRtHex =
+            "0102000000010067000a00906b0022be9400f3f26a008a3b800091897f008bff7f00ffc18000c97f7e0023748000411a7f0035ff7f00ff7a8100e0147d0087e48000d0407e00b2ff7f00ffce8200d18b7a000cea8100a2537c00b57e7f008cf684007e347700a8f684007eb3760033ff7f00ffb289003a076f0092b289003a076f0092ff7f00ff4c9400ab736000b84c9400ab736000b8ff7f00ff45ad0079844400181ea9008f604e00f8ff7f00ff94dc005a912900c3efd900b939360004ff7f00ff653c004d903900cb653c004d903900cb74050034020067000a00906b0022b8940085ff6a004f368000b6937f0027ff7f00ffb28000069e7e003d6a8000bd2c7f00d1ff7f00ff5c810008507d009dd18000f5647e00cfff7f00ff9482000ffa7a0048c18100c79f7c0012887f00b28c8400dee57700308c8400de6d7700e2ff7f00ffde8800af507000f4de8800af507000f4ff7f00ff87920037aa6200c887920037aa6200c8ff7f00ff6ea9007deb4700d358a500ea5a510078ff7f00ffedd4004d4a2c00cbd2d10046b63800e6ff7f00ffa92c0041a5320005a92c0041a53200056b050040"
+        assertEquals(ebRtHex, ebSynth.realtimePayload.toHex())
+
+        val voc = PeqDsp.OFFICIAL_PRESETS.getValue("vocal")
+        val vocBands = PeqDsp.normalizeBands(freqs = PeqDsp.STANDARD_FREQS, gains = voc.gains, qs = List(10) { 1.0 })
+        val vocSynth = PeqDsp.synthesizePayloads(vocBands)
+        val vocRtHex =
+            "0102000000010067000a00906b0022a994009c1d6b0038518000935d7f0089ff7f00ff7e800094057f0090b18000f49e7e00cdff7f00fff88000d5187e00a85c810049517d00b6ff7f00ff728200fd427b00d232820028c47b0093ff7f00ffa685009c52750011ef83002fc3780028ff7f00ff6b8b00d18b6b00593f880063f47100d7ff7f00ffbe96009b5b5b003c27920007ed640030ff7f00ffb8ac00edd14500f49ba900bd374d009eff7f00ff3adb00bd083000563adb00bd083000560e7a00deee3a00f3033b00bcee3a00f31235009a5a050011020067000a00906b0022a49400e8266b00894a8000ef6a7f00b4ff7f00ff7480003a197f00d6a3800077bb7e005bff7f00ffe480005e3f7e00fa3f8100e1887d00eeff7f00ff3f820068a37b00ad038200aa1b7c003bff7f00ff2f8500cb277600569983008d55790090ff7f00ff7a8a001a136d0005858700e30873007fff7f00ffd79400b9df5d00f78090007ddc6600d5ff7f00ffe3a800e32b4900e7d3a500bd3e5000d1ff7f00ff56d300bfa532000556d300bfa53200057d79005d792b00f46a340072792b00f4e72d00d04f05001c"
+        assertEquals(vocRtHex, vocSynth.realtimePayload.toHex())
+    }
+
+    @Test
+    fun customCurveWithCustomQMatchesJblPyBitForBit() {
+        val bands = PeqDsp.normalizeBands(
+            freqs = listOf(32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0),
+            gains = listOf(5.5, 4.0, 2.0, -1.5, -3.0, 0.5, 2.5, 4.5, 3.0, -2.0),
+            qs = listOf(0.7, 1.2, 1.0, 2.5, 1.8, 0.5, 1.5, 3.0, 1.0, 0.8)
+        )
+        val synth = PeqDsp.synthesizePayloads(bands)
+        val ui = PeqDsp.buildUiData(bands)
+        val ext = PeqDsp.buildUiExtData(104, 104)
+
+        val expectedRtHex =
+            "0102000000010067000a00906b0022ea9400aa9b6a001b4d8000e7647f00e1ff7f00ff9d800055c87e000d638000f23a7f00d4ff7f00ff49810049777d00b907810027fc7d0001d77f00f5118100182f7e001a11810018077e000f247f004841830088fb7a0010418300881f7a0058ff7f00ff739100d45b5f00b8a8900086f660007eff7f00ff279100dc006700f6618e008dc96c0048ff7f00ff799f00f6486500f4399b0064626f00c6ff7f00ff46dd00323e26005f50d9000f35390060da7600aa5f3600b8353000a15f3600b81027004abf0500ee020067000a00906b0022e09400b5ae6a00ef4780008f717f0074ff7f00ff90800081e17e00495b8000bf4a7f00cdff7f00ff2e810064ab7d00e9f180008b257e009fdb7f0030f9800088547e0098f98000882f7e00c8357f00baf9820042617b001bf9820042967a00d6ff7f00ff1f9000cbae6100b0608f00cb2f6300fcff7f00ff908f002bce68006ef48c00d1346e0038ff7f00fff39b008c0d67006cd89700f0877000b6ff7f00ffbed500e20429007717d10038a33b00220d76008cd127006d38290029d127006d451f00b5b205006c"
+        val expectedUiHex =
+            "01000000000102800c000026020000db1100004600000001020019000090010000d5140000780000000102d4300000c8000000d4300000640000000102a86100006affffff10270000fa000000010250c30000d4feffff826c0000b40000000102a086010032000000400d0300320000000102400d0300fa000000d5080200960000000102801a0600c2010000d50802002c010000010200350c002c01000000350c00640000000102006a180038ffffff80841e0050000000"
+        val expectedExtHex = "680000006800000080bb00000a0000000000"
+
+        assertEquals(expectedRtHex, synth.realtimePayload.toHex())
+        assertEquals(expectedUiHex, ui.toHex())
+        assertEquals(expectedExtHex, ext.toHex())
+        assertTrue(kotlin.math.abs(synth.peakDb - 7.365613) < 0.01)
+        assertEquals("custom", PeqDsp.identifyPreset(PeqDsp.parseUiData(ui)!!, 3))
+    }
+}
+
