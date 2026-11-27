@@ -367,45 +367,54 @@
       padding: 4px 2px;
     }
     .win-dot {
-      width: 12px;
-      height: 12px;
+      width: 14px;
+      height: 14px;
       padding: 0;
+      margin: 0;
       border: 0;
       border-radius: 50%;
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0;
+      flex: none;
       position: relative;
-      transition: transform 140ms var(--ease-spring), background-color 160ms ease, box-shadow 160ms ease;
+      transition: transform 140ms var(--ease-spring), background-color 140ms ease, box-shadow 140ms ease;
     }
     .win-dot svg {
+      display: block;
+      width: 8px;
+      height: 8px;
+      flex: none;
       opacity: 0;
-      transform: scale(0.75);
-      transition: opacity 120ms ease, transform 160ms var(--ease-spring);
+      transition: opacity 120ms ease;
       pointer-events: none;
     }
     .win-lights:hover .win-dot svg,
     .win-dot:focus-visible svg {
       opacity: 1;
-      transform: scale(1);
     }
     .win-dot:active {
-      transform: scale(0.88);
+      transform: scale(0.9);
     }
     .win-close {
       background: #FF5F57;
-      color: rgba(77, 10, 8, 0.85);
-      box-shadow: inset 0 0 0 0.5px rgba(212, 52, 44, 0.42);
+      color: rgba(74, 8, 6, 0.88);
+      box-shadow: inset 0 0 0 0.5px rgba(212, 52, 44, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
+    .win-close:hover { background: #F55048; }
     .win-min {
       background: #FEBC2E;
-      color: rgba(94, 58, 4, 0.85);
-      box-shadow: inset 0 0 0 0.5px rgba(208, 144, 24, 0.42);
+      color: rgba(88, 52, 2, 0.88);
+      box-shadow: inset 0 0 0 0.5px rgba(208, 144, 24, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.26);
     }
+    .win-min:hover { background: #F2AF20; }
     .win-max {
       background: #28C840;
-      color: rgba(8, 72, 20, 0.85);
-      box-shadow: inset 0 0 0 0.5px rgba(24, 158, 44, 0.42);
+      color: rgba(6, 66, 16, 0.88);
+      box-shadow: inset 0 0 0 0.5px rgba(24, 158, 44, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
+    .win-max:hover { background: #21B838; }
     html.is-win-unfocused .win-lights:not(:hover) .win-dot {
       background: rgba(21, 20, 18, 0.14);
       box-shadow: inset 0 0 0 0.5px rgba(21, 20, 18, 0.08);
@@ -414,44 +423,30 @@
       background: rgba(255, 255, 255, 0.16);
       box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
     }
-    .win-brand-chip {
+    .win-brand-title {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      height: 28px;
-      padding: 0 11px 0 9px;
-      border-radius: 999px;
-      background: rgba(250, 248, 245, 0.72);
-      border: 1px solid rgba(21, 20, 18, 0.07);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      padding-left: 12px;
+      border-left: 1px solid rgba(21, 20, 18, 0.1);
       color: var(--ink-secondary);
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 600;
       letter-spacing: -0.015em;
       white-space: nowrap;
-      transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+      transition: color 200ms ease, border-color 200ms ease;
     }
-    .win-brand-dot {
-      width: 6.5px;
-      height: 6.5px;
-      border-radius: 50%;
-      background: #22A45A;
-      box-shadow: 0 0 0 2px rgba(34, 164, 90, 0.16);
+    .win-brand-title svg {
+      display: block;
       flex: none;
-      transition: background-color 200ms ease, box-shadow 200ms ease;
+      opacity: 0.72;
     }
-    body.is-disconnected-view .win-brand-chip {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: rgba(255, 255, 255, 0.1);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      color: rgba(244, 239, 232, 0.86);
-    }
-    body.is-disconnected-view .win-brand-dot {
-      background: var(--accent);
-      box-shadow: 0 0 0 2px rgba(255, 79, 0, 0.25);
+    body.is-disconnected-view .win-brand-title {
+      border-left-color: rgba(255, 255, 255, 0.14);
+      color: rgba(244, 239, 232, 0.82);
     }
     @media (max-width: 1080px) {
-      .win-brand-chip { display: none; }
+      .win-brand-title { display: none; }
     }
 
     .nav-dock {
@@ -4506,18 +4501,18 @@
         <div class="win-controls-wrap win-only" aria-label="Window controls">
           <div class="win-lights" role="group" aria-label="Window actions">
             <button id="btn-win-close" class="win-dot win-close" type="button" aria-label="Close window" title="Close">
-              <svg width="7" height="7" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>
+              <svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 3L9 9M9 3L3 9"/></svg>
             </button>
             <button id="btn-win-min" class="win-dot win-min" type="button" aria-label="Minimize window" title="Minimize">
-              <svg width="7" height="7" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 5h6"/></svg>
+              <svg width="8" height="8" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2.5 6H9.5"/></svg>
             </button>
             <button id="btn-win-max" class="win-dot win-max" type="button" aria-label="Maximize or restore window" title="Maximize">
-              <svg width="7" height="7" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7L7 3M4.2 3H7v2.8M5.8 7H3V4.2"/></svg>
+              <svg width="8" height="8" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><polygon points="5.2,2.6 9.4,2.6 9.4,6.8"/><polygon points="6.8,9.4 2.6,9.4 2.6,5.2"/></svg>
             </button>
           </div>
-          <div class="win-brand-chip" aria-hidden="true">
-            <span class="win-brand-dot"></span>
-            <span class="win-brand-name">Tune 770NC</span>
+          <div class="win-brand-title" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+            <span>Tune 770NC</span>
           </div>
         </div>
       </div>
@@ -5485,7 +5480,7 @@
             <div id="card-app-update" class="card card-hover stagger-item" style="--stagger:3;gap:12px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
                 <h2 class="card-title">App &amp; Updates</h2>
-                <span id="upd-version-pill" class="mono" style="font-size:11px;padding:3px 9px;border-radius:999px;background:var(--well-alt);color:var(--ink-secondary)">v1.1.1</span>
+                <span id="upd-version-pill" class="mono" style="font-size:11px;padding:3px 9px;border-radius:999px;background:var(--well-alt);color:var(--ink-secondary)">v1.1.2</span>
               </div>
               <div id="upd-status-text" style="font-size:13px;line-height:1.45;color:var(--ink-muted)">Automatically checks for updates on launch.</div>
               <div id="upd-progress-track" class="vg-progress-track" aria-hidden="true" hidden>
@@ -5988,7 +5983,7 @@
         bluezWatchdog: false,
         appUpdate: {
           status: 'idle',
-          currentVersion: '1.1.1',
+          currentVersion: '1.1.2',
           availableVersion: null,
           progress: 0,
           autoUpdate: true,
@@ -9311,7 +9306,7 @@
         const actBtn = $('btn-upd-action');
         if (!pill || !txt || !checkBtn || !actBtn) return;
 
-        const ver = u.currentVersion || '1.1.1';
+        const ver = u.currentVersion || '1.1.2';
         pill.textContent = u.status === 'ready' && u.availableVersion ? `v${ver} → v${u.availableVersion}` : `v${ver}`;
         pill.style.background = u.status === 'ready' ? 'var(--success-bg)' : (u.status === 'available' ? 'rgba(255, 79, 0, 0.14)' : 'var(--well-alt)');
         pill.style.color = u.status === 'ready' ? 'var(--success-ink)' : (u.status === 'available' ? '#A83200' : 'var(--ink-secondary)');
