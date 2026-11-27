@@ -98,6 +98,7 @@ function startBackend(backendDir, passthrough) {
       String(port),
       '--no-open',
       '--watch-stdin',
+      '--reclaim-bridge',
       ...passthrough,
     ];
 
@@ -202,8 +203,10 @@ function createWindow(url, backendDir, devtools) {
     minWidth: 900,
     minHeight: 620,
     show: false,
+    frame: false,
+    roundedCorners: true,
     title: 'Tune 770NC — Control Center',
-    backgroundColor: '#11100E',
+    backgroundColor: '#12100E',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
@@ -217,6 +220,22 @@ function createWindow(url, backendDir, devtools) {
   });
 
   mainWindow = win;
+
+  const sendWinState = () => {
+    if (!win.isDestroyed()) {
+      win.webContents.send('jbl-window:state', {
+        maximized: win.isMaximized(),
+        fullscreen: win.isFullScreen(),
+        focused: win.isFocused(),
+      });
+    }
+  };
+  win.on('maximize', sendWinState);
+  win.on('unmaximize', sendWinState);
+  win.on('enter-full-screen', sendWinState);
+  win.on('leave-full-screen', sendWinState);
+  win.on('focus', sendWinState);
+  win.on('blur', sendWinState);
 
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') {
@@ -234,6 +253,7 @@ function createWindow(url, backendDir, devtools) {
 
   win.webContents.on('did-finish-load', () => {
     win.webContents.setZoomFactor(1.1);
+    sendWinState();
     if (appUpdater && !win.isDestroyed()) {
       win.webContents.send('jbl-updater:state', appUpdater.getState());
     }
@@ -305,6 +325,34 @@ function setupUpdater() {
       child.unref();
       app.exit(0);
     },
+  });
+
+  ipcMain.handle('jbl-window:minimize', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+  });
+  ipcMain.handle('jbl-window:toggle-maximize', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isFullScreen()) {
+      mainWindow.setFullScreen(false);
+    } else if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+    return mainWindow.isMaximized();
+  });
+  ipcMain.handle('jbl-window:close', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+  });
+  ipcMain.handle('jbl-window:get-state', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { maximized: false, fullscreen: false, focused: true };
+    }
+    return {
+      maximized: mainWindow.isMaximized(),
+      fullscreen: mainWindow.isFullScreen(),
+      focused: mainWindow.isFocused(),
+    };
   });
 
   ipcMain.handle('jbl-updater:get-state', () => appUpdater.getState());

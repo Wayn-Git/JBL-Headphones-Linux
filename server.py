@@ -97,7 +97,7 @@ def get_app_build_info() -> dict[str, Any]:
             except (OSError, json.JSONDecodeError):
                 pass
     return {
-        "version": str(info.get("version") or pkg.get("version") or "1.1.0"),
+        "version": str(info.get("version") or pkg.get("version") or "1.1.1"),
         "commit": str(info.get("commit") or ""),
         "built_at": str(info.get("built_at") or ""),
         "repo": str(info.get("repo") or APP_DEFAULT_REPO),
@@ -983,15 +983,81 @@ class AudioMonitorHub:
                         pass
 
 
+def _find_other_bridge_pids() -> list[int]:
+    """Return PIDs of other running JBL Tune 770NC server.py processes owned by this user."""
+    my_pid = os.getpid()
+    my_uid = os.getuid()
+    pids: list[int] = []
+    proc_root = Path("/proc")
+    if not proc_root.is_dir():
+        return pids
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        if pid == my_pid:
+            continue
+        try:
+            if entry.stat().st_uid != my_uid:
+                continue
+            raw_cmd = (entry / "cmdline").read_bytes()
+            if not raw_cmd:
+                continue
+            parts = [p.decode("utf-8", errors="ignore") for p in raw_cmd.split(b"\x00") if p]
+            script_arg = next((p for p in parts if os.path.basename(p) == "server.py"), "")
+            if not script_arg:
+                continue
+            script_path = Path(script_arg)
+            if not script_path.is_absolute():
+                try:
+                    cwd_str = os.readlink(entry / "cwd")
+                    script_path = Path(cwd_str) / script_path
+                except OSError:
+                    pass
+            if (script_path.parent / "jbl.py").is_file() or "jbl-tune-770nc" in raw_cmd.decode("utf-8", errors="ignore").lower():
+                pids.append(pid)
+        except OSError:
+            continue
+    return pids
+
+
+def _terminate_bridge_pids(pids: list[int], timeout: float = 2.0) -> list[int]:
+    """Stop stale local JBL bridge processes so RFCOMM channel 21 is released."""
+    signaled: list[int] = []
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+            signaled.append(pid)
+        except OSError:
+            pass
+    if not signaled:
+        return []
+    deadline = time.monotonic() + timeout
+    alive = set(signaled)
+    while alive and time.monotonic() < deadline:
+        for pid in list(alive):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                alive.discard(pid)
+            except OSError:
+                alive.discard(pid)
+        if alive:
+            time.sleep(0.08)
+    time.sleep(0.25)
+    return signaled
+
+
 class HeadsetBridge:
     """Thread-safe persistent RFCOMM bridge around jbl.JBL770NC with SSE pushes and sleep timer."""
 
-    def __init__(self, address: str | None = None, demo: bool = False, raw: bool = False):
+    def __init__(self, address: str | None = None, demo: bool = False, raw: bool = False, reclaim_bridge: bool = False):
         self.config = load_config()
         self.cli_address = address
         self.address = address or self.config.get("address")
         self.demo = demo
         self.raw = raw
+        self.reclaim_bridge = reclaim_bridge
         self._req_lock = threading.RLock()
         self._conn_lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -1870,6 +1936,10 @@ class HeadsetBridge:
             self._vg_thread.start()
         if self.demo:
             return
+        if self.reclaim_bridge:
+            other_pids = _find_other_bridge_pids()
+            if other_pids:
+                _terminate_bridge_pids(other_pids)
         if self._keeper_thread is None or not self._keeper_thread.is_alive():
             self._keeper_thread = threading.Thread(target=self._keeper_loop, name="rfcomm-keeper", daemon=True)
             self._keeper_thread.start()
@@ -2024,7 +2094,8 @@ class HeadsetBridge:
                 return self._dev
             addr = self._resolve_address()
             last_err: OSError | None = None
-            for attempt in range(2):
+            reclaimed_once = False
+            for attempt in range(3):
                 sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
                 sock.settimeout(8)
                 try:
@@ -2032,9 +2103,16 @@ class HeadsetBridge:
                 except OSError as err:
                     sock.close()
                     last_err = err
-                    if err.errno in (errno.EAGAIN, errno.EBUSY) and attempt == 0:
-                        time.sleep(0.25)
-                        continue
+                    if err.errno in (errno.EAGAIN, errno.EBUSY):
+                        if err.errno == errno.EBUSY and self.reclaim_bridge and not reclaimed_once:
+                            reclaimed_once = True
+                            other_pids = _find_other_bridge_pids()
+                            if other_pids:
+                                _terminate_bridge_pids(other_pids)
+                                continue
+                        if attempt < 2:
+                            time.sleep(0.35 * (attempt + 1))
+                            continue
                     info = get_bluetooth_info(addr)
                     if info and info["paired"] and not info["connected"]:
                         raise BridgeError(
@@ -2047,7 +2125,24 @@ class HeadsetBridge:
                             f"RFCOMM channel {jbl.CHANNEL} refused by {addr}. "
                             "Force-stop the JBL app on your phone (adb shell am force-stop jbl.stc.com) and retry.",
                             "busy",
-                            {"address": addr, "device": info},
+                            {"address": addr, "device": info, "errno": errno.ECONNREFUSED},
+                        ) from err
+                    if err.errno == errno.EBUSY:
+                        other_pids = _find_other_bridge_pids()
+                        if other_pids:
+                            msg = f"Another local JBL bridge (PID {', '.join(map(str, other_pids))}) is holding RFCOMM channel {jbl.CHANNEL}."
+                        else:
+                            msg = f"RFCOMM channel {jbl.CHANNEL} on {addr} is busy ([Errno 16] Device or resource busy). Another app or Bluetooth link holds the socket."
+                        raise BridgeError(
+                            msg,
+                            "busy",
+                            {
+                                "address": addr,
+                                "device": info,
+                                "errno": errno.EBUSY,
+                                "local_busy": bool(other_pids),
+                                "other_pids": other_pids,
+                            },
                         ) from err
                     if err.errno in (errno.ENOTCONN, errno.EHOSTDOWN, errno.EHOSTUNREACH, errno.ETIMEDOUT):
                         raise BridgeError(
@@ -2229,6 +2324,16 @@ class HeadsetBridge:
             return {"ok": True}
         _run_btctl(["disconnect", target], timeout=8.0)
         return {"ok": True, "address": target}
+
+    def reclaim_local_bridge(self) -> dict[str, Any]:
+        """Terminate stale local JBL bridge processes holding RFCOMM and retry."""
+        if self.demo:
+            return {"ok": True, "reclaimed_pids": []}
+        other_pids = _find_other_bridge_pids()
+        reclaimed = _terminate_bridge_pids(other_pids) if other_pids else []
+        self._reconnect_cooldown_until = 0.0
+        self._wake_evt.set()
+        return {"ok": True, "reclaimed_pids": reclaimed}
 
     def adb_force_stop(self) -> dict[str, Any]:
         adb_bin = _find_adb()
@@ -3427,6 +3532,7 @@ def make_handler(bridge: HeadsetBridge):
                     "/api/bluetooth/connect": lambda: bridge.connect_bluetooth(body.get("address"), bool(body.get("persist", True))),
                     "/api/bluetooth/disconnect": lambda: bridge.disconnect_bluetooth(body.get("address")),
                     "/api/adb/force-stop": lambda: bridge.adb_force_stop(),
+                    "/api/bridge/reclaim": lambda: bridge.reclaim_local_bridge(),
                     "/api/handoff/to-phone": lambda: bridge.handoff_to_phone(
                         body.get("address"),
                         host_id=body.get("host_id"),
@@ -3492,12 +3598,13 @@ def main() -> None:
     parser.add_argument("--raw", action="store_true", help="Log raw RACE TX/RX hex frames")
     parser.add_argument("--no-open", action="store_true", help="Do not open browser automatically")
     parser.add_argument("--watch-stdin", action="store_true", help="Exit cleanly when stdin closes (desktop wrapper mode)")
+    parser.add_argument("--reclaim-bridge", action="store_true", help="Stop stale local JBL bridge processes holding RFCOMM")
     args = parser.parse_args()
 
     if not WEB_DIR.is_dir():
         raise SystemExit(f"Missing web directory: {WEB_DIR}")
 
-    bridge = HeadsetBridge(address=args.address, demo=args.demo, raw=args.raw)
+    bridge = HeadsetBridge(address=args.address, demo=args.demo, raw=args.raw, reclaim_bridge=args.reclaim_bridge)
     bridge.start()
     server = ThreadingHTTPServer((args.host, args.port), make_handler(bridge))
     server.daemon_threads = True
