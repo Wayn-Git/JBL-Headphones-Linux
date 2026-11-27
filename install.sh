@@ -49,7 +49,9 @@ if curl -fsSL --retry 2 -o "${TMP_DIR}/${APPIMAGE_NAME}" "${RELEASE_URL}"; then
     fi
   fi
   chmod +x "${TMP_DIR}/${APPIMAGE_NAME}"
-  mv "${TMP_DIR}/${APPIMAGE_NAME}" "${INSTALL_PATH}"
+  cp "${TMP_DIR}/${APPIMAGE_NAME}" "${INSTALL_PATH}.tmp.$$"
+  chmod +x "${INSTALL_PATH}.tmp.$$"
+  mv -f "${INSTALL_PATH}.tmp.$$" "${INSTALL_PATH}"
 else
   echo "==> Release binary unavailable; building AppImage from ${REPO}@${BRANCH}"
   if ! command -v git >/dev/null 2>&1 || ! command -v mksquashfs >/dev/null 2>&1; then
@@ -58,8 +60,9 @@ else
   fi
   git clone --depth 1 --branch "${BRANCH}" "https://github.com/${REPO}.git" "${TMP_DIR}/src"
   bash "${TMP_DIR}/src/build_appimage.sh"
-  mv "${TMP_DIR}/src/${APPIMAGE_NAME}" "${INSTALL_PATH}"
-  chmod +x "${INSTALL_PATH}"
+  cp "${TMP_DIR}/src/${APPIMAGE_NAME}" "${INSTALL_PATH}.tmp.$$"
+  chmod +x "${INSTALL_PATH}.tmp.$$"
+  mv -f "${INSTALL_PATH}.tmp.$$" "${INSTALL_PATH}"
 fi
 
 ln -sf "${INSTALL_PATH}" "${CLI_LINK}"
