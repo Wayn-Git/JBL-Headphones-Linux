@@ -2,6 +2,7 @@ package io.github.wayngit.jbl770nc
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -224,8 +225,9 @@ class JblRaceClient(
         } catch (se: SecurityException) {
             throw BluetoothBridgeException("bt_error", "Bluetooth permission is required to list paired headsets.")
         }
+        fun safeName(dev: BluetoothDevice): String = try { dev.name ?: "" } catch (_: SecurityException) { "" }
         val jblBonded = bonded.filter { dev ->
-            val name = dev.name ?: ""
+            val name = safeName(dev)
             name.contains("Tune 770", ignoreCase = true) ||
                 name.contains("770NC", ignoreCase = true) ||
                 name.contains("JBL", ignoreCase = true)
@@ -234,7 +236,7 @@ class JblRaceClient(
             val match = bonded.firstOrNull { it.address.equals(preferred, ignoreCase = true) }
             if (match != null) return match.address
         }
-        return jblBonded.firstOrNull { (it.name ?: "").contains("770", ignoreCase = true) }?.address
+        return jblBonded.firstOrNull { safeName(it).contains("770", ignoreCase = true) }?.address
             ?: jblBonded.firstOrNull()?.address
     }
 

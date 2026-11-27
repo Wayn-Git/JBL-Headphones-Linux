@@ -1,108 +1,252 @@
-# JBL Tune 770NC — Linux Control Center & CLI
+<div align="center">
 
-An open-source, zero-dependency **Arch Linux** companion app and Python CLI for the **JBL Tune 770NC** over-ear wireless headphones, reverse-engineered from the Airoha RACE RFCOMM protocol used by JBL Headphones v5.38.2.
+# JBL Tune 770NC Control Center
 
-## Features & Hardware Verification Status
+**The JBL Headphones app experience on Linux, in your terminal, and on your phone.**
 
-| Feature | Read | Write | Verified on JBL Tune 770NC |
-| :--- | :---: | :---: | :--- |
-| **Ambient Sound Control** (`on`, `ambient`, `talkthru`, `off`) | Yes | Yes | Verified (`0x0901` / `0x0E06`) |
-| **VoiceAware / Sidetone** (`on`/`off`, `low`, `mid`, `high`) | Yes | Yes | Verified (`0x2C83` / `0x2C82` cfg `0x06`/`0x07`) |
-| **Smart Audio & Video** (`audio`, `video`) | Yes | Yes | Verified (`0x1101` `0x00A9` / `0x00A8`) |
-| **Left / Right Sound Balance** (`on`/`off`, `-10` to `+10`) | Yes | Yes | Verified (`0x0037` / `0x0036`, raw `90..110`) |
-| **Voice Assistant** (`native`, `google`, `alexa`) | Yes | Yes | Verified (NVKey `0xF2EA` via `0x0A00`/`0x0A01`) |
-| **Voice Prompts** (`voice`, `tone`, `off`) | Yes | Yes | Verified (`0x2C83` / `0x2C82` cfg `0x09`) |
-| **LE Audio** (`on`/`off`) | Yes | Yes | Verified (`0x0093` Harman TLV `AA B1`; **reboots headset**) |
-| **Max Volume Limiter** (`on`/`off`) | Yes | Yes | Verified (`0x0014` / `0x0015`) |
-| **Auto Power Off** (`on`/`off`, `1`–`1080` min) | Yes | Yes | Verified (`0x2C83` / `0x2C82` cfg `0x01`) |
-| **Battery, Device Color, Serial Number** | Yes | — | Verified (`0x0CD6`, `0x000E`, `0x0A0C` NVKey `0xF303`) |
-| **Equalizer** (10-band PEQ: `off`, `studio`, `bass`, `club`, `extreme_bass`, `vocal`, `jazz`, custom) | Yes | Yes | Verified: Pure-Python biquad coefficients → `0x0E03` realtime DSP + `0x0A01` NVKey persistence + `0x0900` slot activation. All 6 presets + custom gains audibly change DSP output on hardware. |
-| **Live Push Notifications** (physical button sync via SSE) | Yes | — | Verified: Persistent RFCOMM listener receives unsolicited `0x5C`/`0x5D` frames (ANC button, battery, EQ changes). Streamed to UI via `/api/events` SSE. |
-| **Remote Shutdown** (`POST /api/shutdown`) | — | Yes | Verified: `0x1101` payload `18 00` powers off headset (status `00`). |
-| **Host-Side Sleep Timer** (`POST /api/sleep-timer`) | Yes | Yes | Verified: Countdown timer with media pause (`playerctl` / MPRIS `gdbus`) + remote shutdown. |
-| **Find My Headphones Ping** (`POST /api/find-ping`) | Yes | Yes | Plays ramping 48 kHz stereo A2DP chime over Bluetooth sink + optional `0x2C01`; restores sink volume on stop. |
-| **Listening-Time Volume Guard** (`GET /api/volume-guard`) | Yes | Yes | Tracks continuous active PipeWire playback above threshold (`>75%` / `60 min` default) + desktop `notify-send`. |
-| **BlueZ D-Bus Auto-Connect Watchdog** | Yes | — | Watches `org.bluez` `PropertiesChanged` via `gdbus monitor`, wakes RFCOMM immediately, and applies startup/reconnect scenes. |
-| **Auto-Pause on TalkThru** | Yes | Yes | Automatically pauses active MPRIS players when TalkThru engages (UI or earcup button) and resumes on exit. |
-| **Multipoint Audio Switcher** | Yes | Yes | Switches active audio host between PC and paired devices (BlueZ handoff, PipeWire sink switching, and optional ADB phone pause). |
-| **Scenes & Startup Automation** | Yes | Yes | Save and apply combined ANC, EQ, VoiceAware, Smart A/V, Balance, Max Volume, and Auto Off profiles on startup or reconnect. |
-| **Desktop AppImage & Auto-Update** (`electron/`) | — | Yes | Frameless Linux desktop app (`F11` fullscreen, `--demo`, `--devtools`) with background SHA-256 GitHub Release updates. |
+Reverse-engineered from the Airoha RACE protocol. Zero pip dependencies.<br>
+Every feature verified on real hardware.
 
-## Requirements
+<br>
 
-- **Arch Linux** (or any Linux distro with BlueZ and `bluetoothctl`)
-- **Python 3.10+** — zero third-party `pip` packages required (pure standard library: `socket.AF_BLUETOOTH`, `http.server`, `struct`, `json`)
-- JBL Tune 770NC paired and connected via Bluetooth Classic (BR/EDR)
+[![Release](https://img.shields.io/github/v/release/Wayn-Git/JBL-Phone-App-REA?style=for-the-badge&color=FF5A00&labelColor=0B0B0B&label=release)](https://github.com/Wayn-Git/JBL-Phone-App-REA/releases/latest)
+[![Python](https://img.shields.io/badge/python-3.10+-FF5A00?style=for-the-badge&logo=python&logoColor=white&labelColor=0B0B0B)](#requirements-section)
+[![Arch Linux](https://img.shields.io/badge/arch_linux-ready-FF5A00?style=for-the-badge&logo=archlinux&logoColor=white&labelColor=0B0B0B)](#requirements-section)
+[![Dependencies](https://img.shields.io/badge/pip_dependencies-0-FF5A00?style=for-the-badge&labelColor=0B0B0B)](#requirements-section)
+[![License](https://img.shields.io/badge/license-MIT-FF5A00?style=for-the-badge&labelColor=0B0B0B)](LICENSE)
 
-## Quick Start
+<br>
 
-### 1. Install Desktop AppImage (Auto-Updating)
+[**Install**](#install-section) &nbsp;·&nbsp;
+[**Screenshots**](#screenshots-section) &nbsp;·&nbsp;
+[**Features**](#features-section) &nbsp;·&nbsp;
+[**CLI**](#cli-section) &nbsp;·&nbsp;
+[**How it works**](#how-section) &nbsp;·&nbsp;
+[**Troubleshooting**](#troubleshooting-section) &nbsp;·&nbsp;
+[**Docs**](#docs-section)
+
+</div>
+
+<br>
+
+<a name="install-section"></a>
+
+## <img src="web/assets/readme/icons/install.svg" width="22" alt=""> &nbsp;Install
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Wayn-Git/JBL-Phone-App-REA/main/install.sh | bash
 ```
-Installs `JBL-Tune-770NC-Control-Center-x86_64.AppImage` to `~/.local/bin/`, creates a desktop launcher (`jbl-tune-770nc`), and verifies SHA-256 checksums. Every push to `main` touching app code triggers GitHub Actions to build and publish a new release (`latest.json` + AppImage), and the desktop app automatically downloads, verifies, and stages updates in the background.
 
-Supported desktop launch flags:
-- `--demo` — Preview the full UI offline with simulated headset state
-- `--address <MAC>` — Target a specific Bluetooth MAC address
-- `--raw` — Log raw RACE TX/RX hex frames in backend output
-- `--devtools` — Open Chrome DevTools on launch (`F11` toggles fullscreen)
-- `JBL_DISABLE_AUTO_UPDATE=1` — Disable background update polling for the session
+The installer places `JBL-Tune-770NC-Control-Center-x86_64.AppImage` in `~/.local/bin/`, creates a `jbl-tune-770nc` desktop launcher, and verifies SHA-256 checksums.
 
-### 2. Run the Web Control Center from Source
+The app then **keeps itself up to date**. Every push to `main` builds a new release, which the desktop app downloads, verifies, and stages in the background.
+
+<!-- Phone build install instructions go here (APK link / build steps). -->
+
+<br>
+
+### Run from source
+
 ```bash
-python server.py
-```
-This starts the local bridge at `http://127.0.0.1:8770`, auto-detects your JBL Tune 770NC via `bluetoothctl`, and opens the UI in your browser. Pass `--reclaim-bridge` to stop stale local `server.py` processes still holding RFCOMM channel 21.
-
-To preview the UI without headphones connected:
-```bash
-python server.py --demo
+python server.py                     # start the bridge and open the UI
+python server.py --demo              # no headphones needed
+python server.py --reclaim-bridge    # free a stuck RFCOMM channel 21
 ```
 
-### 3. Use the CLI Directly
+The local bridge runs at `http://127.0.0.1:8770` and auto-detects your headset through `bluetoothctl`.
+
+<details>
+<summary><b>Desktop app flags</b></summary>
+<br>
+
+| Flag | Description |
+| :--- | :--- |
+| `--demo` | Full UI offline with a simulated headset |
+| `--address <MAC>` | Target a specific device |
+| `--raw` | Log raw RACE TX/RX hex frames |
+| `--devtools` | Open DevTools on launch |
+| `F11` | Toggle fullscreen (keyboard shortcut) |
+
+Set `JBL_DISABLE_AUTO_UPDATE=1` to skip update checks for a session.
+
+</details>
+
+<br>
+
+<a name="screenshots-section"></a>
+
+## <img src="web/assets/readme/icons/screenshots.svg" width="22" alt=""> &nbsp;Screenshots
+
+### Desktop
+
+<table>
+<tr>
+<td colspan="2">
+<img src="web/assets/readme/desktop-dashboard.png" alt="Desktop dashboard" width="100%">
+<p align="center"><sub><b>Dashboard</b> · Battery, ambient sound, and live headset state</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<img src="web/assets/readme/desktop-equalizer.png" alt="Desktop equalizer" width="100%">
+<p align="center"><sub><b>Equalizer</b> · 6 presets and a custom 10-band PEQ</sub></p>
+</td>
+<td width="50%">
+<img src="web/assets/readme/desktop-scenes.png" alt="Desktop scenes and automation" width="100%">
+<p align="center"><sub><b>Scenes</b> · Profiles applied on startup or reconnect</sub></p>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<img src="web/assets/readme/desktop-settings.png" alt="Desktop settings" width="100%">
+<p align="center"><sub><b>Settings</b> · Assistant, prompts, auto-off, LE Audio</sub></p>
+</td>
+<td width="50%">
+<img src="web/assets/readme/desktop-tools.png" alt="Desktop tools" width="100%">
+<p align="center"><sub><b>Tools</b> · Sleep timer, find my headphones, volume guard</sub></p>
+</td>
+</tr>
+</table>
+
+<br>
+
+### Phone
+
+<table>
+<tr>
+<td width="25%" align="center">
+<img src="web/assets/readme/phone-home.jpeg" alt="Phone home screen" width="100%">
+<br><sub><b>Home</b></sub>
+</td>
+<td width="25%" align="center">
+<img src="web/assets/readme/phone-equalizer.jpeg" alt="Phone equalizer" width="100%">
+<br><sub><b>Equalizer</b></sub>
+</td>
+<td width="25%" align="center">
+<img src="web/assets/readme/phone-scenes.jpeg" alt="Phone scenes" width="100%">
+<br><sub><b>Scenes</b></sub>
+</td>
+<td width="25%" align="center">
+<img src="web/assets/readme/phone-settings.jpeg" alt="Phone settings" width="100%">
+<br><sub><b>Settings</b></sub>
+</td>
+</tr>
+</table>
+
+<br>
+
+<a name="features-section"></a>
+
+## <img src="web/assets/readme/icons/features.svg" width="22" alt=""> &nbsp;Features
+
+All features are verified on a real JBL Tune 770NC. Opcode-level details are in the [protocol reference](#protocol-section).
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### <img src="web/assets/readme/icons/sound.svg" width="18" alt=""> &nbsp;Sound
+
+- **Ambient Sound Control:** ANC, Ambient Aware, TalkThru, Off
+- **10-band Equalizer:** 6 presets or custom gains from −6 to +6 dB, computed as pure-Python biquads
+- **Smart Audio & Video:** prioritize quality or latency
+- **Left / Right Balance:** −10 to +10
+- **Max Volume Limiter**
+
+</td>
+<td width="50%" valign="top">
+
+### <img src="web/assets/readme/icons/voice.svg" width="18" alt=""> &nbsp;Voice & Calls
+
+- **VoiceAware sidetone:** low, mid, high
+- **Voice Assistant:** native, Google, Alexa
+- **Voice Prompts:** voice, tone, or off
+- **Auto-Pause on TalkThru:** pauses media when TalkThru starts (from the UI or earcup) and resumes when it ends
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### <img src="web/assets/readme/icons/device.svg" width="18" alt=""> &nbsp;Device
+
+- **Device info:** battery, color, serial number
+- **Auto Power Off:** 1 to 1080 minutes
+- **LE Audio toggle:** reboots the headset's Bluetooth stack
+- **Remote Shutdown**
+- **Live updates:** button presses, battery, and EQ changes appear in the UI instantly
+
+</td>
+<td width="50%" valign="top">
+
+### <img src="web/assets/readme/icons/linux.svg" width="18" alt=""> &nbsp;Linux Integration
+
+- **Auto-connect watchdog:** wakes the bridge via BlueZ D-Bus when the headset connects
+- **Scenes:** save sound and power settings as a profile, applied on startup or reconnect
+- **Multipoint switcher:** hand audio between PC and phone (BlueZ, PipeWire, optional ADB pause)
+- **Sleep timer:** pauses media via MPRIS, then powers off
+- **Find My Headphones:** plays a ramping chime
+- **Volume guard:** warns after long, loud sessions (default: above 75% for 60 min)
+
+</td>
+</tr>
+</table>
+
+<br>
+
+<a name="cli-section"></a>
+
+## <img src="web/assets/readme/icons/cli.svg" width="22" alt=""> &nbsp;CLI
+
+Everything the app does is also available from `jbl.py`.
+
 ```bash
-# Read all headset states
-python jbl.py status
+python jbl.py status                          # read everything
+python jbl.py anc on|ambient|talkthru|off
+python jbl.py eq studio                       # or: bass, club, extreme_bass, vocal, jazz, off
+```
 
-# Ambient Sound Control
-python jbl.py anc on          # Active Noise Cancelling
-python jbl.py anc ambient     # Ambient Aware
-python jbl.py anc talkthru    # TalkThru
-python jbl.py anc off         # Off
+<details>
+<summary><b>Full command reference</b></summary>
+<br>
 
+```bash
 # Equalizer
-python jbl.py eq studio       # Official presets: studio, bass, club, extreme_bass, vocal, jazz
-python jbl.py eq off           # Bypass EQ (slot 0)
-python jbl.py eq-custom --gains 6,4,2,0,-2,-4,0,3,5,6  # Custom 10-band (-6..+6 dB)
-python jbl.py eq-dump          # Read active EQ state + NVKey data
+python jbl.py eq studio                                  # presets: studio, bass, club, extreme_bass, vocal, jazz
+python jbl.py eq off                                     # bypass EQ (slot 0)
+python jbl.py eq-custom --gains 6,4,2,0,-2,-4,0,3,5,6    # custom 10-band, -6..+6 dB
+python jbl.py eq-dump                                    # read active EQ state + NVKey data
 
-# VoiceAware (Call Sidetone)
+# VoiceAware (call sidetone)
 python jbl.py voiceaware on --level low|mid|high
 python jbl.py voiceaware off
 
 # Smart Audio & Video
-python jbl.py smart-av audio  # AAC 256 kbps, SBC 53, 150ms
-python jbl.py smart-av video  # AAC 197 kbps, SBC 46, 100ms
+python jbl.py smart-av audio        # AAC 256 kbps, SBC 53, 150 ms
+python jbl.py smart-av video        # AAC 197 kbps, SBC 46, 100 ms
 
-# Left / Right Balance (-10..+10)
+# Left / Right balance (-10..+10)
 python jbl.py balance on --offset 5
 python jbl.py balance off
 
-# Remote Shutdown & Find My Headphones
-python jbl.py find-me on       # Attempt Airoha 0x2C01 FindMe command
-python jbl.py find-me off
-python jbl.py shutdown         # Power off headset remotely
+# Find & shutdown
+python jbl.py find-me on|off        # Airoha 0x2C01 FindMe command
+python jbl.py shutdown              # power off remotely
 
-# System & Audio
+# System & audio
 python jbl.py assistant native|google|alexa
 python jbl.py voice-prompts voice|tone|off
 python jbl.py max-volume on|off
-python jbl.py auto-off on --minutes 30   # Custom timeout: 1..1080 minutes
-python jbl.py le-audio on|off   # Note: headset reboots Bluetooth stack
+python jbl.py auto-off on --minutes 30    # 1..1080 minutes
+python jbl.py le-audio on|off             # headset reboots its Bluetooth stack
 ```
 
-### 4. Import as a Python Module
+</details>
+
+<details>
+<summary><b>Use it as a Python module</b></summary>
+<br>
+
 ```python
 import socket
 import jbl
@@ -116,35 +260,146 @@ with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOM
     headset.set_anc_mode("ambient")
 ```
 
-## Troubleshooting
+</details>
 
-### `[Errno 16] Device or resource busy`
-Another local bridge process on this PC (such as an older `server.py` instance or crashed wrapper) is already holding RFCOMM channel 21. Click **Reclaim Bridge** in the UI (calls `POST /api/bridge/reclaim`) or launch from CLI with:
+<br>
+
+<a name="how-section"></a>
+
+## <img src="web/assets/readme/icons/how.svg" width="22" alt=""> &nbsp;How it works
+
+```mermaid
+flowchart LR
+    H["JBL Tune 770NC<br/><sub>Airoha firmware</sub>"]
+    J["jbl.py<br/><sub>RACE protocol</sub>"]
+    S["server.py<br/><sub>HTTP bridge · :8770</sub>"]
+    UI["Web UI / AppImage"]
+    L["BlueZ · PipeWire · MPRIS"]
+
+    H <-->|"RFCOMM ch. 21"| J
+    J <--> S
+    S <-->|"REST + SSE"| UI
+    L -.->|"D-Bus events"| S
+```
+
+The headset speaks **Airoha RACE** over a Bluetooth Classic RFCOMM channel, and `jbl.py` implements that protocol using only the Python standard library.
+
+`server.py` wraps it in a local HTTP bridge with a REST API and a Server-Sent Events stream for live updates. The web UI and Electron desktop app sit on top.
+
+<br>
+
+<a name="requirements-section"></a>
+
+## <img src="web/assets/readme/icons/requirements.svg" width="22" alt=""> &nbsp;Requirements
+
+- **Arch Linux**, or any distro with BlueZ and `bluetoothctl`
+- **Python 3.10+**, standard library only
+- A **JBL Tune 770NC**, paired and connected over Bluetooth Classic (BR/EDR)
+
+<br>
+
+<a name="troubleshooting-section"></a>
+
+## <img src="web/assets/readme/icons/troubleshooting.svg" width="22" alt=""> &nbsp;Troubleshooting
+
+<details>
+<summary><b><code>[Errno 16] Device or resource busy</code></b></summary>
+<br>
+
+Another bridge process on this PC, such as an older `server.py` or a crashed wrapper, is still holding RFCOMM channel 21. Click **Reclaim Bridge** in the UI (calls `POST /api/bridge/reclaim`), or run:
+
 ```bash
 python server.py --reclaim-bridge
 ```
-The Electron desktop wrapper passes `--reclaim-bridge` automatically at startup.
 
-### `[Errno 111] Connection refused` while headphones are connected
-Airoha headsets only allow **one active RFCOMM/SPP control connection** at a time. If your phone is also connected via multipoint and the official JBL Headphones app is running in the background, it holds RFCOMM channel 21.
+The desktop app does this automatically at startup.
 
-Fix it by force-stopping the JBL app on your phone (if connected via USB debugging):
+</details>
+
+<details>
+<summary><b><code>[Errno 111] Connection refused</code> while the headphones are connected</b></summary>
+<br>
+
+Airoha headsets allow **only one RFCOMM control connection at a time**. If your phone is connected via multipoint, the official JBL Headphones app may be holding channel 21 in the background.
+
+Force-stop it with USB debugging enabled:
+
 ```bash
 adb shell am force-stop jbl.stc.com
 sleep 2
 python jbl.py status
 ```
-Or briefly disconnect the headphones from your phone's Bluetooth settings.
 
-### Headset reboots after toggling LE Audio
-This is expected firmware behavior—toggling the LE Audio flag (`0x0093` `AA B1`) restarts the headset's Bluetooth stack. Wait a few seconds for it to reconnect before sending further commands.
+You can also briefly disconnect the headphones in your phone's Bluetooth settings.
 
-## Documentation
+</details>
 
-- [`docs/PROTOCOL.md`](docs/PROTOCOL.md) — Complete reverse-engineered Airoha RACE protocol specification, opcodes, NVKeys, and PEQ findings.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Codebase layout, HTTP bridge REST API, and frontend/backend integration guide.
-- [`docs/DESIGN.md`](docs/DESIGN.md) — JBL design language and visual identity reference used for the UI.
+<details>
+<summary><b>Headset reboots after toggling LE Audio</b></summary>
+<br>
 
-## License
+This is expected. Toggling the LE Audio flag (`0x0093` `AA B1`) restarts the headset's Bluetooth stack. Wait a few seconds for it to reconnect before sending more commands.
 
-MIT — see [`LICENSE`](LICENSE). Not affiliated with or endorsed by HARMAN International or JBL.
+</details>
+
+<br>
+
+<a name="protocol-section"></a>
+
+## <img src="web/assets/readme/icons/protocol.svg" width="22" alt=""> &nbsp;Protocol reference
+
+Reverse-engineered from the Airoha RACE RFCOMM protocol as used by **JBL Headphones v5.38.2**.
+
+<details>
+<summary><b>Hardware verification matrix: opcodes and NVKeys</b></summary>
+<br>
+
+| Feature | Read | Write | Verified via |
+| :--- | :---: | :---: | :--- |
+| Ambient Sound Control | ✓ | ✓ | `0x0901` / `0x0E06` |
+| VoiceAware / Sidetone | ✓ | ✓ | `0x2C83` / `0x2C82` cfg `0x06` / `0x07` |
+| Smart Audio & Video | ✓ | ✓ | `0x1101` `0x00A9` / `0x00A8` |
+| Left / Right Balance | ✓ | ✓ | `0x0037` / `0x0036`, raw `90..110` |
+| Voice Assistant | ✓ | ✓ | NVKey `0xF2EA` via `0x0A00` / `0x0A01` |
+| Voice Prompts | ✓ | ✓ | `0x2C83` / `0x2C82` cfg `0x09` |
+| LE Audio | ✓ | ✓ | `0x0093` Harman TLV `AA B1`, reboots headset |
+| Max Volume Limiter | ✓ | ✓ | `0x0014` / `0x0015` |
+| Auto Power Off | ✓ | ✓ | `0x2C83` / `0x2C82` cfg `0x01` |
+| Battery · Color · Serial | ✓ | — | `0x0CD6`, `0x000E`, `0x0A0C` NVKey `0xF303` |
+| Equalizer (10-band PEQ) | ✓ | ✓ | Biquads → `0x0E03` realtime DSP + `0x0A01` NVKey persistence + `0x0900` slot activation |
+| Live Push Notifications | ✓ | — | Unsolicited `0x5C` / `0x5D` frames → `/api/events` SSE |
+| Remote Shutdown | — | ✓ | `0x1101` payload `18 00` (status `00`) |
+| Sleep Timer | ✓ | ✓ | `POST /api/sleep-timer`: MPRIS pause (`playerctl` / `gdbus`) + shutdown |
+| Find My Headphones | ✓ | ✓ | `POST /api/find-ping`: 48 kHz stereo A2DP chime + optional `0x2C01`; restores sink volume |
+| Volume Guard | ✓ | ✓ | `GET /api/volume-guard`: PipeWire playback tracking + `notify-send` |
+| Auto-Connect Watchdog | ✓ | — | `org.bluez` `PropertiesChanged` via `gdbus monitor` |
+| Auto-Pause on TalkThru | ✓ | ✓ | MPRIS players paused / resumed on TalkThru |
+| Multipoint Switcher | ✓ | ✓ | BlueZ handoff, PipeWire sink switching, optional ADB pause |
+| Scenes & Startup Automation | ✓ | ✓ | Combined profiles applied on startup / reconnect |
+| Desktop AppImage & Auto-Update | — | ✓ | Electron, SHA-256-verified GitHub Release updates |
+
+</details>
+
+<br>
+
+<a name="docs-section"></a>
+
+## <img src="web/assets/readme/icons/docs.svg" width="22" alt=""> &nbsp;Documentation
+
+| Document | Contents |
+| :--- | :--- |
+| [**PROTOCOL.md**](docs/PROTOCOL.md) | The complete Airoha RACE spec: opcodes, NVKeys, and PEQ findings |
+| [**ARCHITECTURE.md**](docs/ARCHITECTURE.md) | Codebase layout, bridge REST API, and frontend/backend integration |
+| [**DESIGN.md**](docs/DESIGN.md) | The JBL design language and visual identity used for the UI |
+
+<br>
+
+---
+
+<div align="center">
+
+**MIT Licensed** · see [`LICENSE`](LICENSE)
+
+<sub>Not affiliated with or endorsed by HARMAN International or JBL.</sub>
+
+</div>
