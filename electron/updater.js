@@ -78,7 +78,7 @@ function readBuildInfo(appDir) {
     }
   } catch (_) {}
   return {
-    version: String(info.version || pkg.version || '1.1.1'),
+    version: String(info.version || pkg.version || '1.1.2'),
     commit: String(info.commit || ''),
     builtAt: String(info.built_at || ''),
     repo: String(info.repo || DEFAULT_REPO),

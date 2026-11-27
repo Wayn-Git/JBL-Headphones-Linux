@@ -97,7 +97,7 @@ def get_app_build_info() -> dict[str, Any]:
             except (OSError, json.JSONDecodeError):
                 pass
     return {
-        "version": str(info.get("version") or pkg.get("version") or "1.1.1"),
+        "version": str(info.get("version") or pkg.get("version") or "1.1.2"),
         "commit": str(info.get("commit") or ""),
         "built_at": str(info.get("built_at") or ""),
         "repo": str(info.get("repo") or APP_DEFAULT_REPO),
