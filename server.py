@@ -2425,13 +2425,15 @@ class HeadsetBridge:
                 "source": "saved",
             })
 
-        active_id = self._active_host_id
-        if not self._manual_handoff_phone and headset_conn:
-            active_id = "pc"
-        elif self._manual_handoff_phone or not headset_conn:
+        active_id: str | None = self._active_host_id
+        if self._manual_handoff_phone:
             if not any(c["id"] == active_id and not c["is_pc"] for c in candidates):
                 first_other = next((c for c in candidates if not c["is_pc"]), None)
                 active_id = first_other["id"] if first_other else "pc"
+        elif headset_conn:
+            active_id = "pc"
+        else:
+            active_id = None
 
         for c in candidates:
             is_act = c["id"] == active_id
@@ -2460,7 +2462,7 @@ class HeadsetBridge:
                 phones = [dict(p) for p in self._demo_phones]
                 a2dp_active = headset_conn and not self._manual_handoff_phone
                 hosts = self._build_hosts_list(phones, pc_name, headset_conn, a2dp_active)
-                active_host = "phone" if (self._manual_handoff_phone or not headset_conn) else "pc"
+                active_host = "phone" if self._manual_handoff_phone else ("pc" if headset_conn else "none")
                 return {
                     "ok": True,
                     "devices": devs,
@@ -2469,6 +2471,7 @@ class HeadsetBridge:
                     "default_sink": self._demo_default_sink,
                     "adb_attached": False,
                     "active_host": active_host,
+                    "manual_handoff": bool(self._manual_handoff_phone),
                     "active_host_id": self._active_host_id,
                     "active_host_name": self._active_host_name,
                     "active_host_kind": self._active_host_kind,
@@ -2485,7 +2488,7 @@ class HeadsetBridge:
         card_profile = _get_bt_card_profile(headset["address"] if headset else target) if headset_conn else None
         a2dp_active = headset_conn and (card_profile != "off")
         hosts = self._build_hosts_list(phones, pc_name, headset_conn, a2dp_active)
-        active_host = "phone" if (self._manual_handoff_phone or not headset_conn) else "pc"
+        active_host = "phone" if self._manual_handoff_phone else ("pc" if headset_conn else "none")
         return {
             "ok": True,
             "devices": devs,
@@ -2494,6 +2497,7 @@ class HeadsetBridge:
             "default_sink": default_sink,
             "adb_attached": _adb_is_attached(),
             "active_host": active_host,
+            "manual_handoff": bool(self._manual_handoff_phone),
             "active_host_id": self._active_host_id,
             "active_host_name": self._active_host_name,
             "active_host_kind": self._active_host_kind,
