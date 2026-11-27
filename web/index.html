@@ -76,14 +76,17 @@
     }
 
     html {
-      scroll-padding-block-start: 88px;
+      --sat: max(env(safe-area-inset-top), var(--jbl-sat, 0px));
+      --sab: max(env(safe-area-inset-bottom), var(--jbl-sab, 0px));
+      scroll-padding-block-start: calc(76px + var(--sat));
       background: var(--bg);
       scrollbar-width: thin;
       scrollbar-color: rgba(120, 114, 106, 0.32) transparent;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
-    html.is-disconnected-view {
+    html.is-disconnected-view,
+    html.is-disconnected-view body {
       background: #12100E;
       overflow: hidden;
       scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
@@ -1838,6 +1841,9 @@
     .apo-dial-box.is-dragging {
       cursor: grabbing;
       transform: scale(1.02);
+    }
+    .apo-dial-box.is-dragging .apo-tick-bar {
+      transition: none !important;
     }
     .apo-dial-box.is-detent {
       transform: scale(1.028);
@@ -3845,20 +3851,18 @@
         z-index: 300;
         display: block;
         min-height: 52px;
-        padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
+        padding: calc(8px + var(--sat)) 10px 8px;
       }
       .app-header::before {
         content: "";
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: rgba(236, 233, 228, 0.88);
-        backdrop-filter: blur(18px) saturate(160%);
-        -webkit-backdrop-filter: blur(18px) saturate(160%);
+        background: rgba(236, 233, 228, 0.94);
         border-bottom: 1px solid rgba(21, 20, 18, 0.06);
         pointer-events: none;
         opacity: 1;
-        transition: opacity 420ms var(--ease-out);
+        transition: opacity 220ms var(--ease-out);
       }
       .app-header:has(.actions-hidden)::before,
       body:has(#splash-curtain:not([hidden])) .app-header::before {
@@ -3884,19 +3888,17 @@
         position: fixed;
         left: 10px;
         right: 10px;
-        bottom: calc(8px + env(safe-area-inset-bottom));
+        bottom: calc(8px + var(--sab));
         margin: 0 auto;
         max-width: 480px;
         width: calc(100vw - 20px);
         z-index: 400;
         padding: 4px;
         border-radius: 20px;
-        background: rgba(250, 248, 245, 0.92);
-        backdrop-filter: blur(22px) saturate(180%);
-        -webkit-backdrop-filter: blur(22px) saturate(180%);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 28px rgba(20, 18, 16, 0.14);
+        background: rgba(250, 248, 245, 0.96);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px rgba(20, 18, 16, 0.14);
         border: 1px solid rgba(21, 20, 18, 0.09);
-        transition: opacity 420ms var(--ease-out);
+        transition: opacity 220ms var(--ease-out);
       }
       .nav-dock.dock-hidden { opacity: 0; pointer-events: none; }
       .vt-ready .nav-dock { view-transition-name: app-nav-dock; }
@@ -3920,7 +3922,7 @@
       .nav-logo-btn { flex: 0 0 36px; width: 36px; height: 36px; margin: 0 4px; border-radius: 11px; overflow: visible; }
       .nav-logo-btn svg { border-radius: 11px; }
       .nav-logo-btn::before { content: ""; position: absolute; inset: -5px; }
-      .app-main { padding: 10px 10px calc(82px + env(safe-area-inset-bottom)); gap: 12px; }
+      .app-main { padding: 10px 10px calc(84px + var(--sab)); gap: 12px; }
 
       /* Clean Decluttered Phone Controls & Tighter Side Margins */
       .controls-grid { gap: 12px; }
@@ -3964,8 +3966,8 @@
       .va-meter { height: 78px; }
       .av-tile { padding: 11px 12px !important; min-height: 50px; border-radius: 13px !important; }
       .av-bar-track { width: 70px !important; }
-      .apo-dial-box { width: 164px; height: 164px; }
-      .rct-num-dial { font-size: 28px; --rct-cell: 34px; }
+      .apo-dial-box { width: 192px; height: 192px; }
+      .rct-num-dial { font-size: 32px; --rct-cell: 38px; }
       .apo-seg { min-height: 36px; height: 36px; font-size: 12px; border-radius: 9px; }
       .rct { --rct-cell: 42px; }
       .rct-btn { width: 38px; height: 42px; }
@@ -4249,34 +4251,84 @@
       .vg-actions .btn-outline { flex: 1; }
       .in { font-size: 16px; min-height: 42px; }
       .toast-bar {
-        bottom: calc(70px + env(safe-area-inset-bottom));
-        max-width: calc(100vw - 20px);
-        padding: 9px 12px;
-        min-height: 48px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: 480px;
+        margin: 0 auto;
+        bottom: calc(74px + var(--sab));
+        padding: 12px 14px;
+        gap: 12px;
+        min-height: 54px;
+        border-radius: 18px;
+        transform: translate3d(0, 18px, 0) scale(0.96);
       }
-      .toast-bar .tx { width: 36px; height: 36px; flex: none; }
+      .toast-bar.show {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      .toast-bar b { font-size: 14px; line-height: 1.3; white-space: normal; }
+      .toast-bar .ms { font-size: 12.5px; line-height: 1.35; white-space: normal; }
+      .toast-bar .ta { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 10px; white-space: nowrap; }
+      .toast-bar .tx { width: 36px; height: 36px; flex: none; border-radius: 10px; }
       #btn-apo-popover-close { width: 36px; height: 36px; }
+
+      .apo-popover {
+        position: fixed !important;
+        left: 8px !important;
+        right: 8px !important;
+        bottom: calc(8px + var(--sab)) !important;
+        top: auto !important;
+        width: auto !important;
+        max-width: 480px;
+        margin: 0 auto;
+        z-index: 965;
+        border-radius: 24px;
+        padding: 12px 18px calc(18px + var(--sab));
+        background: #FAF8F5;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: 0 -10px 40px rgba(20, 18, 16, 0.24), 0 0 0 1px rgba(21, 20, 18, 0.08);
+        transform-origin: bottom center;
+        transform: translate3d(0, 28px, 0);
+        transition: opacity 180ms var(--ease-out), transform 240ms var(--ease-spring);
+      }
+      .apo-popover.open {
+        transform: translate3d(0, 0, 0);
+      }
+      .apo-popover::before {
+        content: "";
+        display: block;
+        width: 34px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(21, 20, 18, 0.16);
+        margin: 0 auto 2px;
+        flex: none;
+      }
 
       .switcher-popover, .battery-popover {
         left: 8px !important;
         right: 8px !important;
-        bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+        bottom: calc(8px + var(--sab)) !important;
         top: auto !important;
         width: auto !important;
-        max-width: none !important;
+        max-width: 480px !important;
+        margin: 0 auto;
         max-height: 76dvh;
         overflow-y: auto;
         overscroll-behavior: contain;
-        border-radius: 22px;
-        padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
-        background: rgba(250, 248, 245, 0.96);
-        box-shadow: 0 -10px 36px rgba(20, 18, 16, 0.16), 0 0 0 1px rgba(21, 20, 18, 0.08);
+        border-radius: 24px;
+        padding: 12px 16px calc(18px + var(--sab));
+        background: #FAF8F5;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: 0 -10px 36px rgba(20, 18, 16, 0.2), 0 0 0 1px rgba(21, 20, 18, 0.08);
         transform-origin: bottom center;
-        transform: translate3d(0, 32px, 0);
+        transform: translate3d(0, 28px, 0);
         opacity: 0;
         will-change: opacity, transform;
-        transition: opacity 220ms var(--ease-out), transform 300ms var(--ease-spring);
-        z-index: 960;
+        transition: opacity 180ms var(--ease-out), transform 240ms var(--ease-spring);
+        z-index: 965;
       }
       .switcher-popover.open, .battery-popover.open {
         opacity: 1;
@@ -4348,17 +4400,21 @@
       .mu {
         left: 8px !important;
         right: 8px !important;
-        bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+        bottom: calc(8px + var(--sab)) !important;
         top: auto !important;
         min-width: 0 !important;
+        max-width: 480px;
+        margin: 0 auto;
         max-height: 60dvh;
         overflow-y: auto;
         overscroll-behavior: contain;
-        border-radius: 20px;
-        padding: 8px;
+        border-radius: 24px;
+        padding: 10px 10px calc(12px + var(--sab));
+        background: #FAF8F5;
         box-shadow: 0 -10px 40px rgba(20, 18, 16, 0.24);
         transform-origin: bottom center !important;
         transform: translate3d(0, 22px, 0);
+        transition: opacity 160ms var(--ease-out), transform 220ms var(--ease-spring);
       }
       .mu.open { transform: translate3d(0, 0, 0); }
       .mu::before {
@@ -4376,15 +4432,19 @@
     @media (max-width: 640px) {
       .modal-backdrop {
         align-items: flex-end;
-        padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+        padding: 8px 8px calc(8px + var(--sab));
+        background: rgba(21, 20, 18, 0.44);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
       }
       .modal-panel {
         width: 100%;
-        border-radius: 22px;
-        padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+        border-radius: 24px;
+        padding: 14px 18px calc(20px + var(--sab));
         max-height: 86dvh;
-        transform: translate3d(0, 28px, 0);
-        gap: 12px;
+        transform: translate3d(0, 24px, 0);
+        transition: transform 220ms var(--ease-spring), opacity 160ms var(--ease-out);
+        gap: 14px;
       }
       .modal-panel::before {
         content: "";
@@ -4397,9 +4457,9 @@
         flex: none;
       }
       .modal-backdrop.open .modal-panel { transform: translate3d(0, 0, 0); }
-      .modal-panel .ft .btn { min-height: 42px; }
+      .modal-panel .ft .btn { min-height: 44px; }
       .state-stage {
-        padding: calc(24px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));
+        padding: calc(24px + var(--sat)) 18px calc(28px + var(--sab));
         gap: 16px;
       }
       .state-stage h2 { font-size: clamp(22px, 6.8vw, 30px) !important; line-height: 1.15; }
@@ -4411,13 +4471,13 @@
     }
 
     @media (max-width: 350px) {
-      .app-header { padding: calc(6px + env(safe-area-inset-top)) 8px 6px; }
+      .app-header { padding: calc(6px + var(--sat)) 8px 6px; }
       .switcher-wrap { max-width: calc(100% - 122px); }
       .switcher-btn, .battery-pill { padding: 0 9px; font-size: 12.5px; gap: 5px; }
       .nav-dock { left: 8px; right: 8px; width: calc(100vw - 16px); }
       .nav-tab { font-size: 9.5px; padding: 0 2px; }
       .nav-logo-btn { flex: 0 0 34px; width: 34px; height: 34px; margin: 0 1px; }
-      .app-main { padding: 8px 8px calc(76px + env(safe-area-inset-bottom)); gap: 10px; }
+      .app-main { padding: 8px 8px calc(76px + var(--sab)); gap: 10px; }
       .card, .hero-card, .eq-curve-card, .eq-profile-card, .eq-inspector-card, .scene-card, .identity-card { padding: 12px 10px !important; border-radius: 16px; }
       .acoustic-stage { min-height: 70px; height: 70px; }
       .anc-option { font-size: 10.5px; min-height: 46px; gap: 3px; }
@@ -4440,6 +4500,36 @@
       .conn-grid { grid-template-columns: 1fr !important; }
       .conn-tile-v, .conn-tile-sub { white-space: normal; }
       .bt-device-row { padding: 8px 10px; gap: 8px; }
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .tip { display: none !important; }
+    }
+
+    html.is-android .hero-grain,
+    html.is-android .scenes-shortcuts-card,
+    html.is-android #cfg-row-autoupdate,
+    html.is-android #cfg-row-watchdog,
+    html.is-android #busy-eyebrow,
+    html.is-android #busy-terminal,
+    html.is-android #btn-busy-copy,
+    html.is-android #btn-busy-adb,
+    html.is-android #err-card-code {
+      display: none !important;
+    }
+    html.is-android .apo-knob { filter: none !important; }
+    html.is-android .splash-logo-orange { clip-path: none !important; opacity: 0; will-change: opacity; }
+    html.is-android .view-entering .stagger-item {
+      animation: staggerRiseFast 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(min(var(--stagger, 0), 3) * 16ms);
+    }
+    @keyframes staggerRiseFast {
+      from { opacity: 0; transform: translate3d(0, 6px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    html.is-android button,
+    html.is-android .tap {
+      touch-action: manipulation;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -4828,7 +4918,7 @@
                   <circle cx="110" cy="110" r="80" fill="none" stroke="#E5E1DA" stroke-width="14"></circle>
                   <circle id="apo-ring" cx="110" cy="110" r="80" fill="none" stroke="url(#apo-arc-grad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 502.7" transform="rotate(-90 110 110)"></circle>
                   <g id="apo-needle" style="transform-origin:110px 110px;opacity:0">
-                    <circle cx="110" cy="30" r="9.5" fill="#141210" stroke="#FAF8F5" stroke-width="2.5" filter="url(#apo-knob-shadow)"></circle>
+                    <circle class="apo-knob" cx="110" cy="30" r="9.5" fill="#141210" stroke="#FAF8F5" stroke-width="2.5" filter="url(#apo-knob-shadow)"></circle>
                     <circle id="apo-knob-core" cx="110" cy="30" r="3.2" fill="#FF520A"></circle>
                   </g>
                 </svg>
@@ -5205,16 +5295,15 @@
           <div class="scenes-right-col">
             <div class="card card-hover scenes-behavior-card stagger-item" style="--stagger:2">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-                <h2 class="card-title">Bridge behavior</h2>
-                <span style="font-size:12px;color:var(--ink-muted)">Auto-saved</span>
+                <h2 class="card-title">Preferences</h2>
               </div>
 
               <div class="scenes-behavior-groups">
                 <div class="sys-group">
                   <div class="sys-row sys-row-nowrap">
                     <div style="min-width:0">
-                      <label for="cfg-poll-select" class="sys-row-title">Background sync</label>
-                      <div class="sys-row-sub">Poll battery and mode automatically</div>
+                      <label for="cfg-poll-select" class="sys-row-title">Auto sync</label>
+                      <div class="sys-row-sub">Sync battery and mode automatically</div>
                     </div>
                     <select id="cfg-poll-select" class="cfg-select sel-compact">
                       <option value="0">Off</option>
@@ -5237,7 +5326,7 @@
                     </button>
                   </div>
 
-                  <div class="sys-row sys-row-sep sys-row-nowrap">
+                  <div id="cfg-row-autoupdate" class="sys-row sys-row-sep sys-row-nowrap">
                     <div style="min-width:0">
                       <div class="sys-row-title">Auto-update app</div>
                       <div class="sys-row-sub">Download and apply new releases</div>
@@ -5249,7 +5338,7 @@
                     </button>
                   </div>
 
-                  <div class="sys-row sys-row-sep sys-row-nowrap">
+                  <div id="cfg-row-watchdog" class="sys-row sys-row-sep sys-row-nowrap">
                     <div style="min-width:0">
                       <div class="sys-row-title">Power-on detection</div>
                       <div class="sys-row-sub">Connect and sync when headset powers on</div>
@@ -5300,7 +5389,7 @@
                   <div class="sys-row sys-row-sep sys-row-nowrap">
                     <div style="min-width:0">
                       <div class="sys-row-title">Low battery alert</div>
-                      <div class="sys-row-sub">Desktop alert below threshold</div>
+                      <div class="sys-row-sub">Alert below threshold</div>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex:none">
                       <select id="cfg-bat-thresh" class="cfg-select sel-compact" aria-label="Low battery threshold">
@@ -5544,7 +5633,7 @@
                 <div class="conn-tile">
                   <div class="conn-tile-k">Active audio</div>
                   <div id="conn-active-host" class="conn-tile-v">--</div>
-                  <div id="conn-audio-route" class="conn-tile-sub">Playing on this PC</div>
+                  <div id="conn-audio-route" class="conn-tile-sub">Ready</div>
                 </div>
                 <div class="conn-tile">
                   <div class="conn-tile-k">Audio mode</div>
@@ -5579,39 +5668,38 @@
       <section id="state-searching" class="state-stage" aria-label="Looking for headset" hidden style="display:none">
         <div class="stagger-item" style="--stagger:0">
           <img id="state-searching-logo" src="assets/app-icon.svg" alt="" width="64" height="64" style="border-radius:16px;margin-bottom:16px;opacity:0.94" />
-          <div id="scan-label" class="mono" style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#B9B2A9">No active Tune 770NC link</div>
-          <h2 style="margin:10px 0 0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Select or connect your Tune 770NC</h2>
-          <p id="search-detail" style="margin:10px auto 0;max-width:500px;font-size:16px;line-height:1.5;color:#B9B2A9">Power on your JBL Tune 770NC or pick your paired JBL headset below. Configuration is saved automatically.</p>
+          <div id="scan-label" class="mono" style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#B9B2A9">Bluetooth</div>
+          <h2 style="margin:10px 0 0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Connect headphones</h2>
+          <p id="search-detail" style="margin:10px auto 0;max-width:440px;font-size:15.5px;line-height:1.5;color:#B9B2A9">Turn on your JBL Tune 770NC or pick a paired device.</p>
         </div>
         <div id="state-bt-devices" class="stagger-item" style="--stagger:1;width:min(520px,100%);display:flex;flex-direction:column;gap:8px;text-align:left"></div>
         <div class="stagger-item state-actions" style="--stagger:2;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
           <button id="btn-search-handoff-pc" class="btn bo" type="button"><span class="sp" aria-hidden="true"></span>Switch to PC</button>
-          <button id="btn-scan-again" class="btn bw" type="button">Scan Bluetooth</button>
-          <button id="btn-search-retry" class="btn bg" type="button">Retry RFCOMM</button>
+          <button id="btn-scan-again" class="btn bw" type="button">Scan</button>
+          <button id="btn-search-retry" class="btn bg" type="button">Retry</button>
         </div>
       </section>
 
       <!-- CONNECTION STATE 2: PAIRED BUT DISCONNECTED -->
       <section id="state-disconnected" class="state-stage" aria-label="Bluetooth disconnected" hidden style="display:none">
         <div class="stagger-item" style="--stagger:0;display:flex;align-items:center;gap:10px">
-          <span id="disc-mac-badge" class="mono" style="font-size:12px;color:#B9B2A9">--</span>
-          <span class="mono" style="font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.12);color:#fff;font-weight:600">not_connected</span>
+          <span id="disc-status-pill" class="mono" style="font-size:12px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,0.12);color:#fff;font-weight:600">Disconnected</span>
         </div>
         <div class="stagger-item" style="--stagger:1">
-          <h2 id="disc-title" style="margin:0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Headphones disconnected</h2>
-          <p id="disc-desc" style="margin:12px auto 0;max-width:480px;font-size:16px;line-height:1.5;color:#B9B2A9">Power on your JBL Tune 770NC, then reconnect over Bluetooth Classic to open RFCOMM channel 21.</p>
+          <h2 id="disc-title" style="margin:0;font-size:36px;font-weight:700;letter-spacing:-0.03em">JBL Tune 770NC</h2>
+          <p id="disc-desc" style="margin:12px auto 0;max-width:440px;font-size:15.5px;line-height:1.5;color:#B9B2A9">Turn on your headphones and connect via Bluetooth.</p>
         </div>
         <div class="stagger-item state-actions" style="--stagger:2;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-          <button id="btn-disc-connect" class="btn bo" type="button"><span class="sp" aria-hidden="true"></span>Switch to PC</button>
-          <button id="btn-disc-devices" class="btn bg" type="button">Switch device</button>
+          <button id="btn-disc-connect" class="btn bo" type="button"><span class="sp" aria-hidden="true"></span>Reconnect</button>
+          <button id="btn-disc-devices" class="btn bg" type="button">Devices</button>
         </div>
       </section>
 
       <!-- CONNECTION STATE 3: BUSY (ERRNO 111 / ERRNO 16) -->
       <section id="state-busy" class="state-stage" aria-label="Another device has the controls" hidden style="display:none">
         <div class="stagger-item" style="--stagger:0;display:flex;align-items:center;gap:10px">
-          <span class="mono" style="font-size:12px;color:#B9B2A9">RFCOMM channel 21</span>
-          <span id="busy-code-pill" class="mono" style="font-size:12px;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:700">busy · Errno 111</span>
+          <span id="busy-eyebrow" class="mono" style="font-size:12px;color:#B9B2A9">RFCOMM channel 21</span>
+          <span id="busy-code-pill" class="mono" style="font-size:12px;padding:4px 12px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:700">In use</span>
         </div>
         <div id="busy-terminal" class="state-terminal stagger-item" style="--stagger:1">
           <div><span style="color:#FF6A2B">$</span> adb shell am force-stop jbl.stc.com</div>
@@ -5619,13 +5707,13 @@
           <div><span style="color:#FF6A2B">$</span> python jbl.py status</div>
         </div>
         <div class="stagger-item" style="--stagger:2">
-          <h2 id="busy-title" style="margin:0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Another app holds the link</h2>
-          <p id="busy-desc" style="margin:12px auto 0;max-width:500px;font-size:16px;line-height:1.5;color:#B9B2A9">The JBL phone app is using RFCOMM channel 21. Force-stop the app on your phone or briefly disconnect it, then retry.</p>
+          <h2 id="busy-title" style="margin:0;font-size:36px;font-weight:700;letter-spacing:-0.03em">Controlled by another device</h2>
+          <p id="busy-desc" style="margin:12px auto 0;max-width:460px;font-size:15.5px;line-height:1.5;color:#B9B2A9">Close the JBL app on your other device or PC, then retry.</p>
         </div>
         <div class="stagger-item state-actions" style="--stagger:3;display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-          <button id="btn-busy-reclaim" class="btn bo" type="button" hidden>Take over link</button>
+          <button id="btn-busy-reclaim" class="btn bo" type="button" hidden>Take over</button>
           <button id="btn-busy-adb" class="btn bo" type="button" hidden>Force-stop JBL app</button>
-          <button id="btn-busy-retry" class="btn bw" type="button">Retry connection</button>
+          <button id="btn-busy-retry" class="btn bw" type="button">Retry</button>
           <button id="btn-busy-copy" class="btn bg" type="button">Copy commands</button>
         </div>
       </section>
@@ -5643,7 +5731,7 @@
             <span>Reconnecting…</span>
           </div>
         </div>
-        <p class="stagger-item" style="--stagger:3;margin:0;max-width:460px;font-size:16px;line-height:1.5;color:#B9B2A9">Audio drops for a few seconds. Controls return automatically once RFCOMM reconnects.</p>
+        <p class="stagger-item" style="--stagger:3;margin:0;max-width:460px;font-size:16px;line-height:1.5;color:#B9B2A9">Audio pauses briefly while your headphones reconnect.</p>
       </section>
 
       <!-- CONNECTION STATE 5: BRIDGE OFFLINE -->
@@ -5757,7 +5845,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9M6.3 6.8a8 8 0 1011.4 0"></path></svg>
       </span>
       <h2 id="modal-shutdown-title">Power off headphones?</h2>
-      <div style="font-size:15px;color:var(--ink-muted);line-height:1.5">They turn off now over RACE (<span class="mono">0x1101</span>). Press the power button on the earcup to turn them back on.</div>
+      <div style="font-size:15px;color:var(--ink-muted);line-height:1.5">They turn off immediately. Press the power button on the earcup to turn them back on.</div>
       <div class="ft">
         <button id="btn-shutdown-cancel" class="btn" type="button">Cancel</button>
         <button id="btn-shutdown-confirm" class="btn bd" type="button">Power off</button>
@@ -6467,14 +6555,19 @@
 
         function paint() {
           const cell = getCellHeight();
+          const skipBlur = Boolean(window.__jblAndroid);
           for (let p = 0; p < places; p++) {
             const c = cols[p];
             const el = stripEls[p];
             if (!el) continue;
             const m = ((c.pos % 10) + 10) % 10;
-            const smear = Math.min(3, Math.abs(c.vel) * 2.4) * (blur / 50);
-            el.style.transform = `translateY(${(-m * cell).toFixed(2)}px)`;
-            el.style.filter = smear > 0.15 ? `blur(${smear.toFixed(2)}px)` : '';
+            el.style.transform = `translate3d(0, ${(-m * cell).toFixed(2)}px, 0)`;
+            if (!skipBlur) {
+              const smear = Math.min(3, Math.abs(c.vel) * 2.4) * (blur / 50);
+              el.style.filter = smear > 0.15 ? `blur(${smear.toFixed(2)}px)` : '';
+            } else if (el.style.filter) {
+              el.style.filter = '';
+            }
           }
         }
 
@@ -6679,7 +6772,8 @@
       }
 
       function withViewTransition(fn) {
-        if (!reducedMotion() && typeof document.startViewTransition === 'function' && !state.splashVisible && !state.openingActive && state.conn !== 'booting') {
+        const useVt = !reducedMotion() && !window.__jblAndroid && !window.matchMedia('(max-width: 767px)').matches;
+        if (useVt && typeof document.startViewTransition === 'function' && !state.splashVisible && !state.openingActive && state.conn !== 'booting') {
           try {
             const vt = document.startViewTransition(fn);
             if (vt && vt.finished) vt.finished.catch(() => {});
@@ -6839,7 +6933,13 @@
         }
 
         window.scrollTo(0, 0);
-        void dock.offsetWidth;
+        const isAndroid = Boolean(window.__jblAndroid);
+        if (isAndroid) {
+          positionNavIndicator(true);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        } else {
+          void dock.offsetWidth;
+        }
 
         const fromRect = logo.getBoundingClientRect();
         const headerVisible = state.conn === 'connected';
@@ -6851,43 +6951,62 @@
           ? navLogo.getBoundingClientRect()
           : (fallbackRect && fallbackRect.width > 0 ? fallbackRect : null);
 
-        const pxToVb = 1000 / Math.max(window.innerWidth, window.innerHeight, 1);
-        const maxHoleVb = Math.hypot(window.innerWidth, window.innerHeight) * 1.18 * pxToVb;
-
-        // 1. Expand portal cleanly past the header BEFORE the black logo ascends through open cream space
-        const holeStart = performance.now();
-        const holeDur = 500;
-        function stepHole(now) {
-          const p = Math.max(0, Math.min(1, (now - holeStart) / holeDur));
-          const eased = 1 - Math.pow(1 - p, 3);
-          const size = eased * maxHoleVb;
-          const half = size / 2;
-          const rx = Math.max(0, size * 0.25 * (1 - p * 0.6));
-          hole.setAttribute('x', (-half).toFixed(1));
-          hole.setAttribute('y', (-half).toFixed(1));
-          hole.setAttribute('width', size.toFixed(1));
-          hole.setAttribute('height', size.toFixed(1));
-          hole.setAttribute('rx', rx.toFixed(1));
-          if (p < 1) {
-            requestAnimationFrame(stepHole);
-          } else {
-            curtain.hidden = true;
+        // 1. Expose page content behind fading curtain immediately on Android so logo glides across visible UI into nav dock
+        if (isAndroid) {
+          state.openingRevealPending = false;
+          $('main-content').classList.remove('stage-await');
+          dock.classList.remove('dock-hidden');
+          actions.classList.remove('actions-hidden');
+          positionNavIndicator(true);
+          const curFade = curtain.animate(
+            [{ opacity: 1 }, { opacity: 0 }],
+            { duration: 360, easing: 'cubic-bezier(0.33, 0, 0.2, 1)', fill: 'forwards' }
+          );
+          curFade.finished.then(() => { curtain.hidden = true; }).catch(() => { curtain.hidden = true; });
+        } else {
+          const pxToVb = 1000 / Math.max(window.innerWidth, window.innerHeight, 1);
+          const maxHoleVb = Math.hypot(window.innerWidth, window.innerHeight) * 1.18 * pxToVb;
+          const holeStart = performance.now();
+          const holeDur = 500;
+          function stepHole(now) {
+            const p = Math.max(0, Math.min(1, (now - holeStart) / holeDur));
+            const eased = 1 - Math.pow(1 - p, 3);
+            const size = eased * maxHoleVb;
+            const half = size / 2;
+            const rx = Math.max(0, size * 0.25 * (1 - p * 0.6));
+            hole.setAttribute('x', (-half).toFixed(1));
+            hole.setAttribute('y', (-half).toFixed(1));
+            hole.setAttribute('width', size.toFixed(1));
+            hole.setAttribute('height', size.toFixed(1));
+            hole.setAttribute('rx', rx.toFixed(1));
+            if (p < 1) {
+              requestAnimationFrame(stepHole);
+            } else {
+              curtain.hidden = true;
+            }
           }
+          requestAnimationFrame(stepHole);
         }
-        requestAnimationFrame(stepHole);
 
-        // 2. Smooth front-layered ascent (z-index 999) + vivid radial black -> #FF4D00 color sweep
-        const ascentDelay = 120;
+        // 2. Smooth front-layered flight (z-index 999) + orange surface reveal
+        const ascentDelay = isAndroid ? 0 : 120;
+        const flightDur = isAndroid ? 580 : 720;
         let flight;
         if (toRect && toRect.width > 0) {
           const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
           const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
           const scale = toRect.width / fromRect.width;
-          flight = logo.animate([
-            { transform: 'translate3d(0px, 0px, 0) scale(1)', boxShadow: '0 24px 54px rgba(0, 0, 0, 0.42)' },
-            { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, boxShadow: '0 0 0 rgba(0, 0, 0, 0)' }
-          ], {
-            duration: 720,
+          const kf = isAndroid
+            ? [
+                { transform: 'translate3d(0px, 0px, 0) scale(1)' },
+                { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})` }
+              ]
+            : [
+                { transform: 'translate3d(0px, 0px, 0) scale(1)', boxShadow: '0 24px 54px rgba(0, 0, 0, 0.42)' },
+                { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, boxShadow: '0 0 0 rgba(0, 0, 0, 0)' }
+              ];
+          flight = logo.animate(kf, {
+            duration: flightDur,
             delay: ascentDelay,
             easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
             fill: 'forwards'
@@ -6897,33 +7016,39 @@
             { opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
             { opacity: 0, transform: 'translate3d(0px, -16px, 0) scale(0.72)' }
           ], {
-            duration: 460,
+            duration: isAndroid ? 300 : 460,
             delay: ascentDelay,
             easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
             fill: 'forwards'
           });
         }
 
-        orangeWipe.animate([
-          { clipPath: 'circle(0% at 50% 68%)' },
-          { clipPath: 'circle(145% at 50% 68%)' }
-        ], {
-          duration: 580,
-          delay: ascentDelay + 35,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          fill: 'forwards'
-        });
+        orangeWipe.animate(
+          isAndroid
+            ? [{ opacity: 0 }, { opacity: 1 }]
+            : [{ clipPath: 'circle(0% at 50% 68%)' }, { clipPath: 'circle(145% at 50% 68%)' }],
+          {
+            duration: isAndroid ? 260 : 580,
+            delay: isAndroid ? 0 : (ascentDelay + 25),
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+          }
+        );
 
-        setTimeout(() => {
-          state.openingRevealPending = false;
-          $('main-content').classList.remove('stage-await');
-          dock.classList.remove('dock-hidden');
-          actions.classList.remove('actions-hidden');
-          positionNavIndicator(true);
-          const activeSection = document.querySelector('#main-content > section:not([hidden])');
-          if (activeSection) replayStagger(activeSection);
+        if (isAndroid) {
           requestAnimationFrame(resizeAcousticCanvas);
-        }, ascentDelay + 120);
+        } else {
+          setTimeout(() => {
+            state.openingRevealPending = false;
+            $('main-content').classList.remove('stage-await');
+            dock.classList.remove('dock-hidden');
+            actions.classList.remove('actions-hidden');
+            positionNavIndicator(true);
+            const activeSection = document.querySelector('#main-content > section:not([hidden])');
+            if (activeSection) replayStagger(activeSection);
+            requestAnimationFrame(resizeAcousticCanvas);
+          }, ascentDelay + 120);
+        }
 
         try { await flight.finished; } catch (e) {}
         requestAnimationFrame(() => {
@@ -7138,12 +7263,16 @@
         }
       }
 
-      async function handoffToPc(address = null) {
+      async function handoffToPc(address = null, hostObj = null) {
         if (state.handoffBusy) return;
-        setHandoffBusy('pc');
+        const targetId = hostObj?.id || 'pc';
+        setHandoffBusy(targetId);
         try {
           const d = await apiPost('/api/handoff/to-pc', {
             address: address || state.address || null,
+            host_id: targetId,
+            name: hostObj?.name || undefined,
+            kind: hostObj?.kind || 'pc',
             pause_phone: true,
             claim_spp: true
           });
@@ -7196,7 +7325,7 @@
       }
 
       async function connectToDevice(address) {
-        showToast(`Connecting ${address}…`);
+        showToast('Connecting…');
         state.syncing = true;
         renderHeader();
         try {
@@ -7227,6 +7356,10 @@
       }
 
       function hydrateFromStatus(d) {
+        if (typeof androidRetryTimer !== 'undefined' && androidRetryTimer) {
+          clearTimeout(androidRetryTimer);
+          androidRetryTimer = null;
+        }
         const wasDisconnected = state.conn !== 'connected';
         state.hydrated = true;
         state.demo = Boolean(d.demo);
@@ -7654,11 +7787,13 @@
           if (!res.ok || d.ok === false) {
             if (!silent) showToast(d.error || 'Could not read headset');
             // Auto-reconnect attempt if configured & paired-disconnected
-            if (d.error_code === 'not_connected' && state.config.auto_reconnect && d.device?.address && state.splashVisible) {
+            if (d.error_code === 'not_connected' && state.config.auto_reconnect && d.device?.address && !state.startupReconnectTried) {
+              state.startupReconnectTried = true;
               const connected = await connectToDevice(d.device.address);
               if (connected) return true;
             }
             handleBridgeError(d);
+            scheduleAndroidAutoConnect();
             return false;
           }
 
@@ -7775,7 +7910,7 @@
         const secs = Number(state.config.auto_poll_seconds || 0);
         if (secs > 0) {
           pollTimer = setInterval(() => {
-            if (state.conn === 'connected' && !state.syncing) {
+            if (!document.hidden && state.conn === 'connected' && !state.syncing) {
               syncFromHeadset({ silent: true });
             }
           }, secs * 1000);
@@ -8104,15 +8239,21 @@
 
         if (state.conn === 'disconnected') {
           const ph = Array.isArray(state.phones) && state.phones.length > 0 ? state.phones[0] : null;
-          if (state.activeHost === 'phone' && ph) {
-            $('disc-mac-badge').textContent = ph.name || 'Multipoint';
-            $('disc-title').textContent = `Audio handed off to ${ph.name}`;
-          } else if (state.lastErrorDevice) {
-            $('disc-mac-badge').textContent = state.lastErrorDevice.name || 'Bluetooth';
-            $('disc-title').textContent = `${state.lastErrorDevice.name} is disconnected`;
+          const statusPill = $('disc-status-pill');
+          const discTitle = $('disc-title');
+          const discDesc = $('disc-desc');
+          const discConnectBtn = $('btn-disc-connect');
+          if (state.activeHost === 'phone' && ph && !window.__jblAndroid) {
+            if (statusPill) statusPill.textContent = 'Handed off';
+            if (discTitle) discTitle.textContent = `Audio handed off to ${ph.name}`;
+            if (discDesc) discDesc.textContent = 'Switch back anytime when you are done on your phone.';
           } else {
-            $('disc-mac-badge').textContent = 'Bluetooth';
-            $('disc-title').textContent = 'Headphones disconnected';
+            if (statusPill) statusPill.textContent = 'Disconnected';
+            if (discTitle) discTitle.textContent = state.lastErrorDevice?.name || 'JBL Tune 770NC';
+            if (discDesc) discDesc.textContent = 'Turn on your headphones and connect via Bluetooth.';
+          }
+          if (discConnectBtn) {
+            discConnectBtn.innerHTML = `<span class="sp" aria-hidden="true"></span>${window.__jblAndroid ? 'Reconnect' : 'Switch to PC'}`;
           }
         }
         if (state.conn === 'busy') {
@@ -8125,7 +8266,12 @@
           const reclaimBtn = $('btn-busy-reclaim');
           const adbBtn = $('btn-busy-adb');
           const copyBtn = $('btn-busy-copy');
-          if (isLocalBusy) {
+          if (window.__jblAndroid) {
+            if (pill) pill.textContent = 'In use';
+            if (title) title.textContent = 'Controlled by another device';
+            if (desc) desc.textContent = 'Close the JBL app on your other device or PC, then retry.';
+            if (reclaimBtn) reclaimBtn.hidden = !(state.config.pc_bridge_url || meta.local_busy);
+          } else if (isLocalBusy) {
             if (pill) pill.textContent = 'busy · Errno 16';
             if (title) title.textContent = meta.local_busy ? 'Another bridge holds the link' : 'Bluetooth socket is busy';
             if (desc) desc.textContent = state.lastErrorMsg || 'Another local bridge or Bluetooth session is holding RFCOMM channel 21.';
@@ -8144,7 +8290,11 @@
           }
         }
         if (state.conn === 'searching') {
-          $('scan-label').textContent = state.scanning ? 'Scanning Bluetooth Classic…' : 'No active Tune 770NC link';
+          $('scan-label').textContent = state.scanning ? 'Scanning…' : 'Bluetooth';
+          const pcHandoffBtn = $('btn-search-handoff-pc');
+          if (pcHandoffBtn && window.__jblAndroid) {
+            pcHandoffBtn.hidden = !state.config.pc_bridge_url;
+          }
         }
         if (state.conn === 'error') {
           const code = state.lastErrorCode || 'bt_error';
@@ -9346,7 +9496,7 @@
         } else {
           txt.textContent = u.canSelfUpdate
             ? 'Automatically checks & applies AppImage updates in the background.'
-            : 'Running local bridge — check GitHub Releases for new AppImage builds.';
+            : (window.__jblAndroid ? 'Check GitHub Releases for new Android APK versions.' : 'Running local bridge — check GitHub Releases for new AppImage builds.');
           actBtn.hidden = true;
         }
       }
@@ -9440,12 +9590,6 @@
           nameSpan.style.cssText = 'font-size:14px;font-weight:600';
           nameSpan.textContent = String(dev.name || 'JBL Tune 770NC');
           titleRow.appendChild(nameSpan);
-          if (dev.is_tune_770nc) {
-            const b770 = document.createElement('span');
-            b770.style.cssText = 'font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--ink)';
-            b770.textContent = '770NC';
-            titleRow.appendChild(b770);
-          }
           const metaDiv = document.createElement('div');
           metaDiv.style.cssText = 'font-size:12px;margin-top:3px;color:rgba(255,255,255,0.7)';
           metaDiv.textContent = metaParts;
@@ -9503,12 +9647,13 @@
             titleEl.className = 'host-name-txt';
             titleEl.textContent = h.name;
             titleRow.appendChild(titleEl);
-            if (h.is_pc) {
-              const pcTag = document.createElement('span');
-              pcTag.className = 'tag';
-              pcTag.style.cssText = 'height:20px;padding:0 7px;font-size:10.5px;border-radius:999px;flex:none';
-              pcTag.textContent = 'This PC';
-              titleRow.appendChild(pcTag);
+            const showSelfTag = window.__jblAndroid ? (!h.is_pc && h.source === 'android') : h.is_pc;
+            if (showSelfTag) {
+              const selfTag = document.createElement('span');
+              selfTag.className = 'tag';
+              selfTag.style.cssText = 'height:20px;padding:0 7px;font-size:10.5px;border-radius:999px;flex:none';
+              selfTag.textContent = window.__jblAndroid ? 'This Phone' : 'This PC';
+              titleRow.appendChild(selfTag);
             }
             const subEl = document.createElement('span');
             subEl.className = 'host-sub-txt';
@@ -9527,7 +9672,7 @@
             btn.append(leftSpan, statusEl);
             btn.addEventListener('click', () => {
               if (h.active) return;
-              if (h.is_pc) handoffToPc();
+              if (h.is_pc) handoffToPc(null, h);
               else handoffToPhone(h);
             });
             rowWrap.appendChild(btn);
@@ -9621,7 +9766,11 @@
         if ($('conn-headset-name')) $('conn-headset-name').textContent = 'Tune 770NC';
         if ($('conn-headset-sub')) $('conn-headset-sub').textContent = state.hydrated ? `${colInfo.name} · Wireless` : 'Wireless';
         if ($('conn-active-host')) $('conn-active-host').textContent = activeName;
-        if ($('conn-audio-route')) $('conn-audio-route').textContent = isOnPhone ? 'Handed off without disconnecting' : 'Playing on this PC';
+        if ($('conn-audio-route')) {
+          $('conn-audio-route').textContent = window.__jblAndroid
+            ? (isOnPhone ? 'Playing on this phone' : 'Handed off without disconnecting')
+            : (isOnPhone ? 'Handed off without disconnecting' : 'Playing on this PC');
+        }
         if ($('conn-audio-mode')) $('conn-audio-mode').textContent = state.le ? 'LE Audio' : 'Standard Audio';
         if ($('conn-latency-mode')) $('conn-latency-mode').textContent = state.av === 'video' ? 'Smart Video sync' : 'Smart Audio quality';
         if ($('conn-fw-label')) $('conn-fw-label').textContent = state.hwVersion ? `Hardware ${state.hwVersion}` : 'Live link active';
@@ -10155,18 +10304,29 @@
           }
         }
 
-        // Interactive circular dial: cursor-locked 1:1 rotary tracking with crisp 5m tick detents
+        // Interactive circular dial: touch-first 1:1 rotary fingertip tracking with crisp 5m tick detents
         const apoDialBox = $('apo-dial-box');
         if (apoDialBox) {
           let dialDrag = null;
           let wheelIdle = 0;
           const getDialGeom = (e) => {
             const rect = apoDialBox.getBoundingClientRect();
+            const pt = (e.touches && e.touches[0]) || e;
             const cx = rect.left + rect.width / 2;
             const cy = rect.top + rect.height / 2;
-            const rx = e.clientX - cx;
-            const ry = e.clientY - cy;
-            return { rx, ry, dist: Math.hypot(rx, ry), deg: Math.atan2(ry, rx) * (180 / Math.PI) };
+            const rx = pt.clientX - cx;
+            const ry = pt.clientY - cy;
+            const cwDeg = ((Math.atan2(ry, rx) * (180 / Math.PI) + 90) + 360) % 360;
+            return {
+              x: pt.clientX,
+              y: pt.clientY,
+              rx,
+              ry,
+              dist: Math.hypot(rx, ry),
+              minRing: Math.max(18, rect.width * 0.2),
+              deg: Math.atan2(ry, rx) * (180 / Math.PI),
+              cwDeg
+            };
           };
           const updateDialLiveReadout = (val) => {
             const rounded = Math.max(1, Math.min(APO_MAX, Math.round(val)));
@@ -10184,42 +10344,61 @@
                 : 'minutes';
             }
           };
+          apoDialBox.addEventListener('touchstart', (e) => {
+            if (state.apoOn && e.cancelable) e.preventDefault();
+          }, { passive: false });
           apoDialBox.addEventListener('pointerdown', (e) => {
             if (!state.apoOn) return;
+            if (e.cancelable) e.preventDefault();
             try { apoDialBox.setPointerCapture(e.pointerId); } catch {}
             const g = getDialGeom(e);
             apoDialBox.classList.add('is-dragging');
+            const isTouch = e.pointerType === 'touch';
             const cur = Math.max(1, Math.min(APO_MAX, Math.round(apoDialSpring.x || state.apo || 30)));
+            const startedOnRing = g.dist >= g.minRing;
+            const initialMins = startedOnRing
+              ? Math.max(1, Math.min(APO_MAX, (g.cwDeg / 360) * APO_MAX))
+              : cur;
+            const step0 = initialMins < 5 ? 1 : 5;
+            const initialDetent = startedOnRing
+              ? Math.max(1, Math.min(APO_MAX, Math.round(initialMins / step0) * step0))
+              : cur;
             dialDrag = {
-              lastX: e.clientX,
-              lastY: e.clientY,
+              lastX: g.x,
+              lastY: g.y,
               lastDeg: g.deg,
               totalPx: 0,
-              rawX: cur,
-              lastDetent: cur,
+              rawX: startedOnRing ? initialMins : cur,
+              lastDetent: initialDetent,
+              startedOnRing,
+              isTouch,
               v: 0,
               t: performance.now(),
               downAt: performance.now()
             };
+            if (startedOnRing && initialDetent !== cur) {
+              setApoDialTarget(initialMins, { immediate: true });
+              updateDialLiveReadout(initialDetent);
+              pulseDialDetent();
+            }
           });
           apoDialBox.addEventListener('pointermove', (e) => {
             if (!dialDrag || !state.apoOn) return;
             const now = performance.now();
             const g = getDialGeom(e);
-            const dx = e.clientX - dialDrag.lastX;
-            const dy = e.clientY - dialDrag.lastY;
-            dialDrag.lastX = e.clientX;
-            dialDrag.lastY = e.clientY;
+            const dx = g.x - dialDrag.lastX;
+            const dy = g.y - dialDrag.lastY;
+            dialDrag.lastX = g.x;
+            dialDrag.lastY = g.y;
             const movedPx = Math.hypot(dx, dy);
-            if (movedPx === 0) return;
+            if (movedPx < 0.5) return;
             dialDrag.totalPx += movedPx;
 
             let dm = 0;
-            if (g.dist >= 22) {
+            if (g.dist >= 14) {
               let dAng = g.deg - dialDrag.lastDeg;
               if (dAng > 180) dAng -= 360;
               if (dAng < -180) dAng += 360;
-              /* 1:1 unwrapped rotary cursor ratio (360deg = 240m limit) */
               dm = (dAng / 360) * APO_MAX;
             } else {
               dm = (dx - dy) * 0.45;
@@ -10231,11 +10410,15 @@
             dialDrag.v = dialDrag.v * 0.5 + (dm / dt) * 0.5;
             dialDrag.rawX = Math.max(1, Math.min(APO_MAX, dialDrag.rawX + dm));
 
+            // Keep ring sweep locked 1:1 to fingertip on touch with subtle detent snap
+            if (dialDrag.isTouch) {
+              setApoDialTarget(dialDrag.rawX, { immediate: true });
+            }
             const step = (e.shiftKey || dialDrag.rawX < 5) ? 1 : 5;
             const detent = Math.max(1, Math.min(APO_MAX, Math.round(dialDrag.rawX / step) * step));
             if (detent !== dialDrag.lastDetent) {
               dialDrag.lastDetent = detent;
-              setApoDialTarget(detent, { fastClick: true });
+              if (!dialDrag.isTouch) setApoDialTarget(detent, { fastClick: true });
               pulseDialDetent();
               updateDialLiveReadout(detent);
             }
@@ -10247,21 +10430,22 @@
             apoDialBox.classList.remove('is-dragging');
             try { apoDialBox.releasePointerCapture(e.pointerId); } catch {}
             if (!state.apoOn) return;
-            if (g.totalPx < 5 && performance.now() - g.downAt < 320) {
-              const pt = getDialGeom(e);
-              if (pt.dist < 34) {
+            const pt = getDialGeom(e);
+            if (g.totalPx < 8 && performance.now() - g.downAt < 340) {
+              if (pt.dist < pt.minRing) {
                 $('btn-apo-mode-custom')?.click();
               } else {
-                const theta = ((pt.deg + 90) + 360) % 360;
+                const theta = pt.cwDeg;
                 const snapped = Math.max(5, Math.min(APO_MAX, Math.round(((theta < 5 ? 360 : theta) / 360) * APO_MAX / 5) * 5));
                 pulseDialDetent();
                 commitAutoOffMinutes(snapped, { toast: false });
               }
               return;
             }
-            const v = performance.now() - g.t > 85 ? 0 : Math.max(-14, Math.min(14, g.v));
+            // No fling overshoot on touch — settle naturally where finger lifted
+            const fling = g.isTouch ? 0 : (performance.now() - g.t > 85 ? 0 : Math.max(-14, Math.min(14, g.v))) * 6;
             const snap = (e.shiftKey || g.rawX < 5) ? 1 : 5;
-            const land = Math.max(1, Math.min(APO_MAX, Math.round((g.rawX + v * 6) / snap) * snap));
+            const land = Math.max(1, Math.min(APO_MAX, Math.round((g.rawX + fling) / snap) * snap));
             commitAutoOffMinutes(land, { debounce: false, toast: false });
           };
           apoDialBox.addEventListener('pointerup', endDialDrag);
@@ -10322,6 +10506,9 @@
         $('btn-apo-mode-custom').addEventListener('click', (e) => {
           e.stopPropagation();
           if (!state.apoOn) return;
+          closeSwitcherPopover();
+          closeBatteryPopover();
+          closeDropdownMenu();
           state.apoPopoverOpen = !state.apoPopoverOpen;
           renderControls();
           if (state.apoPopoverOpen) {
@@ -11335,6 +11522,10 @@
           e.stopPropagation();
           closeSwitcherPopover();
           closeDropdownMenu();
+          if (state.apoPopoverOpen) {
+            state.apoPopoverOpen = false;
+            renderControls();
+          }
           const pop = $('battery-popover');
           const btn = $('header-battery');
           const willOpen = pop.hidden || (!pop.classList.contains('open') && btn.getAttribute('aria-expanded') !== 'true');
@@ -11608,6 +11799,10 @@
           e.stopPropagation();
           closeBatteryPopover();
           closeDropdownMenu();
+          if (state.apoPopoverOpen) {
+            state.apoPopoverOpen = false;
+            renderControls();
+          }
           const pop = $('switcher-popover');
           const btn = $('btn-switcher');
           const willOpen = !pop.classList.contains('open') && btn.getAttribute('aria-expanded') !== 'true';
@@ -11665,7 +11860,13 @@
         $('btn-scan-again').addEventListener('click', () => loadBluetoothDevices(true));
         $('btn-search-retry').addEventListener('click', () => syncFromHeadset({ silent: false }));
         $('btn-disc-connect').addEventListener('click', () => {
-          handoffToPc(state.lastErrorDevice?.address || state.address || null);
+          const addr = state.lastErrorDevice?.address || state.address || null;
+          if (window.__jblAndroid) {
+            if (addr) connectToDevice(addr);
+            else syncFromHeadset({ silent: false });
+          } else {
+            handoffToPc(addr);
+          }
         });
         $('btn-disc-devices').addEventListener('click', () => {
           loadBluetoothDevices(false);
@@ -11766,8 +11967,9 @@
           );
         }
 
-        const minHold = new Promise((r) => setTimeout(r, reducedMotion() ? 40 : 220));
-        const maxWait = new Promise((r) => setTimeout(r, reducedMotion() ? 140 : 640));
+        const minHold = new Promise((r) => setTimeout(r, reducedMotion() ? 40 : 240));
+        const maxWaitMs = reducedMotion() ? 140 : (window.__jblAndroid ? 2000 : 640);
+        const maxWait = new Promise((r) => setTimeout(r, maxWaitMs));
 
         const cfgTask = loadConfig().then((cfgOk) => {
           if (!cfgOk) {
@@ -11802,6 +12004,27 @@
           winApi.toggleMaximize();
         });
       }
+
+      let androidRetryTimer = null;
+      function scheduleAndroidAutoConnect() {
+        if (!window.__jblAndroid) return;
+        if (state.conn === 'connected') {
+          if (androidRetryTimer) { clearTimeout(androidRetryTimer); androidRetryTimer = null; }
+          return;
+        }
+        if (androidRetryTimer || document.hidden) return;
+        androidRetryTimer = setTimeout(() => {
+          androidRetryTimer = null;
+          if (!document.hidden && state.conn !== 'connected' && !state.syncing) {
+            syncFromHeadset({ silent: true });
+          }
+        }, 2800);
+      }
+
+      window.__jblOnResume = () => {
+        if (androidRetryTimer) { clearTimeout(androidRetryTimer); androidRetryTimer = null; }
+        syncFromHeadset({ silent: true });
+      };
 
       initStaticDOM();
       initWindowChrome();
