@@ -124,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         configureSystemBars()
         hadBtPermissionAtLaunch = hasBluetoothPermission()
         requestRuntimePermissions()
-        JblNotifications.ensureChannels(this)
+        try { JblNotifications.ensureChannels(this) } catch (_: Exception) {}
 
         val btManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         router = ApiRouter(
@@ -288,8 +288,12 @@ class MainActivity : AppCompatActivity() {
             addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
             addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
         }
-        ContextCompat.registerReceiver(this, btStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        btReceiverRegistered = true
+        try {
+            ContextCompat.registerReceiver(this, btStateReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            btReceiverRegistered = true
+        } catch (_: Exception) {
+            btReceiverRegistered = false
+        }
     }
 
     @Suppress("DEPRECATION")

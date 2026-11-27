@@ -133,9 +133,9 @@ class ApiRouter(
 
     fun onForeground() {
         appForeground = true
-        val mac = selectedMac ?: race.findJblAddress(null) ?: return
         scope.launch {
             try {
+                val mac = selectedMac ?: race.findJblAddress(null) ?: return@launch
                 if (isBluetoothBondedAndConnected(mac) && !race.isConnected(mac)) {
                     race.ensureConnected(mac)
                 }
@@ -143,6 +143,8 @@ class ApiRouter(
             }
         }
     }
+
+
 
     fun onBackground() {
         appForeground = false
@@ -154,9 +156,13 @@ class ApiRouter(
 
     fun onBluetoothDeviceConnected(address: String?) {
         if (!appForeground) return
-        val mac = address?.uppercase() ?: selectedMac ?: race.findJblAddress(null) ?: return
-        if (race.isConnected(mac)) return
         scope.launch {
+            val mac = try {
+                address?.uppercase() ?: selectedMac ?: race.findJblAddress(null)
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+            if (race.isConnected(mac)) return@launch
             try {
                 delay(350L)
                 if (!appForeground) return@launch
