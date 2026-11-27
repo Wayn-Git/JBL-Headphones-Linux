@@ -28,8 +28,11 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 import wave
 import webbrowser
+from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -49,6 +52,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "address": None,
     "auto_poll_seconds": 15,
     "auto_reconnect": True,
+    "auto_update": True,
     "bluez_dbus_watchdog": True,
     "low_battery_alert": True,
     "low_battery_threshold": 20,
@@ -62,6 +66,76 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "custom_scenes": [],
     "multipoint_devices": [],
 }
+
+APP_DEFAULT_REPO = "Wayn-Git/JBL-Phone-App-REA"
+
+
+def get_app_build_info() -> dict[str, Any]:
+    """Read packaged or source app version and commit metadata."""
+    candidates = (
+        ROOT_DIR.parent / "app" / "build-info.json",
+        ROOT_DIR / "electron" / "build-info.json",
+    )
+    pkg_candidates = (
+        ROOT_DIR.parent / "app" / "package.json",
+        ROOT_DIR / "electron" / "package.json",
+    )
+    info: dict[str, Any] = {}
+    for p in candidates:
+        if p.is_file():
+            try:
+                info = json.loads(p.read_text(encoding="utf-8"))
+                break
+            except (OSError, json.JSONDecodeError):
+                pass
+    pkg: dict[str, Any] = {}
+    for p in pkg_candidates:
+        if p.is_file():
+            try:
+                pkg = json.loads(p.read_text(encoding="utf-8"))
+                break
+            except (OSError, json.JSONDecodeError):
+                pass
+    return {
+        "version": str(info.get("version") or pkg.get("version") or "1.1.0"),
+        "commit": str(info.get("commit") or ""),
+        "built_at": str(info.get("built_at") or ""),
+        "repo": str(info.get("repo") or APP_DEFAULT_REPO),
+        "runtime": "appimage" if os.environ.get("APPIMAGE") else "source",
+    }
+
+
+def _parse_semver(raw: str) -> tuple[int, int, int, str] | None:
+    m = re.match(r"^\s*v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?", str(raw or ""))
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4) or "")
+
+
+def _is_remote_version_newer(remote_ver: str, remote_commit: str, remote_pub: str, local: dict[str, Any]) -> bool:
+    rv = _parse_semver(remote_ver)
+    lv = _parse_semver(str(local.get("version") or ""))
+    if rv and lv:
+        if rv[:3] != lv[:3]:
+            return rv[:3] > lv[:3]
+        if rv[3] != lv[3]:
+            if not rv[3]:
+                return True
+            if not lv[3]:
+                return False
+            return rv[3] > lv[3]
+    elif str(remote_ver) != str(local.get("version") or ""):
+        return str(remote_ver) > str(local.get("version") or "")
+    local_commit = str(local.get("commit") or "")
+    local_built = str(local.get("built_at") or "")
+    if remote_commit and local_commit and remote_commit != local_commit and remote_pub and local_built:
+        try:
+            r_ts = datetime.fromisoformat(remote_pub.replace("Z", "+00:00")).timestamp()
+            l_ts = datetime.fromisoformat(local_built.replace("Z", "+00:00")).timestamp()
+            return r_ts > l_ts + 60.0
+        except ValueError:
+            pass
+    return False
 
 BUILTIN_SCENES: dict[str, dict[str, Any]] = {
     "commute": {"anc": "on", "vaOn": False, "eq": "studio", "maxVol": True},
@@ -981,6 +1055,23 @@ class HeadsetBridge:
         self._vg_sink: str | None = None
         self._vg_last_emit = 0.0
         self._demo_vg_vol = 48
+        self._build_info = get_app_build_info()
+        self._update_lock = threading.Lock()
+        self._update_state: dict[str, Any] = {
+            "status": "idle",
+            "currentVersion": self._build_info["version"],
+            "currentCommit": self._build_info["commit"],
+            "availableVersion": None,
+            "availableTag": None,
+            "releaseNotes": "",
+            "releaseUrl": f"https://github.com/{self._build_info['repo']}/releases",
+            "checkedAt": None,
+            "error": None,
+            "autoUpdate": bool(self.config.get("auto_update", True)),
+            "canSelfUpdate": False,
+            "appliedOnDisk": False,
+            "runtime": self._build_info["runtime"],
+        }
         demo_addr = self.address or "A8:E6:E8:5E:D6:DE"
         demo_sink = f"bluez_output.{demo_addr.replace(':', '_')}.1"
         self._demo_default_sink = demo_sink
@@ -1055,6 +1146,73 @@ class HeadsetBridge:
             "hw_version": "0.1.0",
         }
 
+    def get_app_update_state(self) -> dict[str, Any]:
+        with self._update_lock:
+            st = dict(self._update_state)
+            st["autoUpdate"] = bool(self.config.get("auto_update", True))
+            return st
+
+    def check_app_update(self) -> dict[str, Any]:
+        info = self._build_info
+        repo = info["repo"]
+        override_url = os.environ.get("JBL_UPDATE_URL", "").strip()
+        manifest_url = override_url or f"https://github.com/{repo}/releases/latest/download/latest.json"
+        api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+        ua = f"jbl-tune-770nc-bridge/{info['version']}"
+
+        def _fetch_json(target_url: str, accept: str) -> dict[str, Any]:
+            req = urllib.request.Request(target_url, headers={"User-Agent": ua, "Accept": accept})
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        try:
+            remote_ver = ""
+            remote_tag = ""
+            remote_commit = ""
+            remote_pub = ""
+            notes = ""
+            rel_url = f"https://github.com/{repo}/releases"
+            try:
+                m = _fetch_json(manifest_url, "application/json")
+                remote_ver = str(m.get("version") or "").lstrip("v")
+                remote_tag = str(m.get("tag") or f"v{remote_ver}")
+                remote_commit = str(m.get("commit") or "")
+                remote_pub = str(m.get("published_at") or "")
+                notes = str(m.get("notes") or "")
+                rel_url = str(m.get("release_url") or f"https://github.com/{repo}/releases/tag/{remote_tag}")
+            except Exception:
+                if override_url:
+                    raise
+                rel = _fetch_json(api_url, "application/vnd.github+json")
+                remote_tag = str(rel.get("tag_name") or "")
+                remote_ver = remote_tag.lstrip("v")
+                remote_pub = str(rel.get("published_at") or "")
+                notes = str(rel.get("body") or "")
+                rel_url = str(rel.get("html_url") or rel_url)
+
+            newer = bool(remote_ver) and _is_remote_version_newer(remote_ver, remote_commit, remote_pub, info)
+            with self._update_lock:
+                self._update_state.update({
+                    "status": "available" if newer else "up-to-date",
+                    "availableVersion": remote_ver or None,
+                    "availableTag": remote_tag or None,
+                    "releaseNotes": notes,
+                    "releaseUrl": rel_url,
+                    "checkedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    "error": None,
+                    "autoUpdate": bool(self.config.get("auto_update", True)),
+                })
+                return {"ok": True, **dict(self._update_state)}
+        except Exception as err:
+            with self._update_lock:
+                self._update_state.update({
+                    "status": "error",
+                    "checkedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    "error": str(err),
+                    "autoUpdate": bool(self.config.get("auto_update", True)),
+                })
+                return {"ok": False, **dict(self._update_state)}
+
     def get_config(self) -> dict[str, Any]:
         return {
             "ok": True,
@@ -1092,6 +1250,10 @@ class HeadsetBridge:
             cfg["auto_poll_seconds"] = secs
         if "auto_reconnect" in patch:
             cfg["auto_reconnect"] = bool(patch["auto_reconnect"])
+        if "auto_update" in patch:
+            cfg["auto_update"] = bool(patch["auto_update"])
+            with self._update_lock:
+                self._update_state["autoUpdate"] = cfg["auto_update"]
         if "bluez_dbus_watchdog" in patch:
             cfg["bluez_dbus_watchdog"] = bool(patch["bluez_dbus_watchdog"])
         if "low_battery_alert" in patch:
@@ -3148,6 +3310,9 @@ def make_handler(bridge: HeadsetBridge):
                 if path == "/api/volume-guard":
                     self._send_json({"ok": True, "volume_guard": bridge.get_volume_guard_state()})
                     return
+                if path == "/api/app-update":
+                    self._send_json({"ok": True, **bridge.get_app_update_state()})
+                    return
                 if path == "/api/events":
                     self.send_response(HTTPStatus.OK)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -3257,6 +3422,7 @@ def make_handler(bridge: HeadsetBridge):
                     ),
                     "/api/scene": lambda: bridge.apply_scene(body),
                     "/api/config": lambda: bridge.update_config(body),
+                    "/api/app-update/check": lambda: bridge.check_app_update(),
                     "/api/bluetooth/scan": lambda: bridge.get_bluetooth_devices(scan=True),
                     "/api/bluetooth/connect": lambda: bridge.connect_bluetooth(body.get("address"), bool(body.get("persist", True))),
                     "/api/bluetooth/disconnect": lambda: bridge.disconnect_bluetooth(body.get("address")),

@@ -3391,6 +3391,23 @@
       background: rgba(255, 255, 255, 0.16);
       color: #fff;
     }
+    .toast-bar .ta {
+      height: 32px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #151412;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex: none;
+      transition: transform 140ms var(--ease-out), opacity 150ms ease;
+    }
+    .toast-bar .ta:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
 
     /* Reference Modals (.scr + .md + .rw + .ft from Modals.dc.html) */
     .modal-backdrop {
@@ -5049,6 +5066,18 @@
 
                   <div class="sys-row sys-row-sep sys-row-nowrap">
                     <div style="min-width:0">
+                      <div class="sys-row-title">Auto-update app</div>
+                      <div class="sys-row-sub">Download and apply new releases</div>
+                    </div>
+                    <button id="cfg-sw-autoupdate" class="pill-switch tap" type="button" role="switch" aria-checked="true" aria-label="Auto-update application">
+                      <span class="pill-switch-thumb" aria-hidden="true"></span>
+                      <span class="pill-switch-off">Off</span>
+                      <span class="pill-switch-on"><span class="pill-switch-led"></span>On</span>
+                    </button>
+                  </div>
+
+                  <div class="sys-row sys-row-sep sys-row-nowrap">
+                    <div style="min-width:0">
                       <div class="sys-row-title">Power-on detection</div>
                       <div class="sys-row-sub">Connect and sync when headset powers on</div>
                     </div>
@@ -5272,6 +5301,21 @@
               <div class="vg-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <button id="btn-vg-reset" class="btn-outline tap hov" type="button" style="height:34px;padding:0 12px;font-size:12px">Reset exposure</button>
                 <button id="btn-vg-test" class="btn-outline tap hov" type="button" style="height:34px;padding:0 12px;font-size:12px">Test nudge</button>
+              </div>
+            </div>
+
+            <div id="card-app-update" class="card card-hover stagger-item" style="--stagger:3;gap:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                <h2 class="card-title">App &amp; Updates</h2>
+                <span id="upd-version-pill" class="mono" style="font-size:11px;padding:3px 9px;border-radius:999px;background:var(--well-alt);color:var(--ink-secondary)">v1.1.0</span>
+              </div>
+              <div id="upd-status-text" style="font-size:13px;line-height:1.45;color:var(--ink-muted)">Automatically checks for updates on launch.</div>
+              <div id="upd-progress-track" class="vg-progress-track" aria-hidden="true" hidden>
+                <div id="upd-progress-bar" class="vg-progress-fill"></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <button id="btn-upd-check" class="btn-outline tap hov" type="button" style="height:34px;padding:0 12px;font-size:12px">Check for updates</button>
+                <button id="btn-upd-action" class="btn bp btn-sm" type="button" style="height:34px;min-height:34px;padding:0 14px;font-size:12px" hidden>Restart to update</button>
               </div>
             </div>
           </div>
@@ -5511,6 +5555,7 @@
       <b id="toast-text"></b>
       <div id="toast-sub" class="ms" hidden></div>
     </div>
+    <button id="toast-action" class="ta" type="button" hidden></button>
     <button id="toast-close" class="tx" type="button" aria-label="Dismiss notification">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
     </button>
@@ -5746,6 +5791,7 @@
           address: null,
           auto_poll_seconds: 15,
           auto_reconnect: true,
+          auto_update: true,
           low_battery_alert: true,
           low_battery_threshold: 20,
           reapply_scene_on_reconnect: false,
@@ -5758,6 +5804,18 @@
           volume_guard_minutes: 60
         },
         bluezWatchdog: false,
+        appUpdate: {
+          status: 'idle',
+          currentVersion: '1.1.0',
+          availableVersion: null,
+          progress: 0,
+          autoUpdate: true,
+          canSelfUpdate: false,
+          appliedOnDisk: false,
+          releaseUrl: 'https://github.com/Wayn-Git/JBL-Phone-App-REA/releases',
+          error: null,
+          runtime: 'source'
+        },
         findPing: { active: false, elapsed_seconds: 0, total_seconds: 20, volume_pct: 40, method: 'a2dp' },
         volumeGuard: { enabled: true, threshold_pct: 75, limit_minutes: 60, limit_seconds: 3600, exposure_seconds: 0, current_volume_pct: null, playing: false, over_threshold: false, alerted: false, sink: null },
         devices: [],
@@ -6495,6 +6553,20 @@
             subEl.hidden = true;
           }
         }
+        const actEl = $('toast-action');
+        if (actEl) {
+          if (opts.actionLabel && typeof opts.onAction === 'function') {
+            actEl.textContent = opts.actionLabel;
+            actEl.hidden = false;
+            actEl.onclick = () => {
+              el.classList.remove('show');
+              opts.onAction();
+            };
+          } else {
+            actEl.hidden = true;
+            actEl.onclick = null;
+          }
+        }
         const icoEl = $('toast-icon');
         if (icoEl) {
           if (kind === 'error' || kind === 'warn') {
@@ -6764,6 +6836,9 @@
         const d = await apiPost('/api/config', patch);
         if (d && d.ok) {
           state.config = Object.assign({}, state.config, d.config || {});
+          if ('auto_update' in patch && window.jblDesktop?.updater?.setAutoUpdate) {
+            window.jblDesktop.updater.setAutoUpdate(Boolean(state.config.auto_update));
+          }
           setupAutoPoll();
           renderConfigControls();
           if (toastMsg) showToast(toastMsg);
@@ -8889,6 +8964,8 @@
       function renderConfigControls() {
         $('cfg-poll-select').value = String(state.config.auto_poll_seconds ?? 15);
         $('cfg-sw-autoreconnect').setAttribute('aria-checked', String(Boolean(state.config.auto_reconnect)));
+        const swAutoUpd = $('cfg-sw-autoupdate');
+        if (swAutoUpd) swAutoUpd.setAttribute('aria-checked', String(Boolean(state.config.auto_update ?? true)));
         $('cfg-sw-lowbat').setAttribute('aria-checked', String(Boolean(state.config.low_battery_alert)));
         $('cfg-bat-thresh').value = String(state.config.low_battery_threshold ?? 20);
         $('cfg-sw-reapply').setAttribute('aria-checked', String(Boolean(state.config.reapply_scene_on_reconnect)));
@@ -8988,6 +9065,102 @@
           bar.style.transform = `scaleX(${enabled ? pct.toFixed(3) : 0})`;
           bar.classList.toggle('warn', Boolean(vg.over_threshold || vg.alerted));
         }
+      }
+
+      let lastReadyToastVersion = null;
+      function applyAppUpdateState(nextState, { toastOnReady = true } = {}) {
+        if (!nextState || typeof nextState !== 'object') return;
+        const prevStatus = state.appUpdate?.status;
+        state.appUpdate = Object.assign({}, state.appUpdate, nextState);
+        renderAppUpdate();
+        if (
+          toastOnReady &&
+          state.appUpdate.status === 'ready' &&
+          prevStatus !== 'ready' &&
+          state.appUpdate.availableVersion &&
+          lastReadyToastVersion !== state.appUpdate.availableVersion
+        ) {
+          lastReadyToastVersion = state.appUpdate.availableVersion;
+          showToast(`Update v${state.appUpdate.availableVersion} ready`, {
+            type: 'success',
+            sub: 'Applied on disk — restart app to launch new version',
+            duration: 9000,
+            actionLabel: 'Restart',
+            onAction: () => window.jblDesktop?.updater?.restartNow?.()
+          });
+        }
+      }
+
+      function renderAppUpdate() {
+        const u = state.appUpdate || {};
+        const pill = $('upd-version-pill');
+        const txt = $('upd-status-text');
+        const track = $('upd-progress-track');
+        const bar = $('upd-progress-bar');
+        const checkBtn = $('btn-upd-check');
+        const actBtn = $('btn-upd-action');
+        if (!pill || !txt || !checkBtn || !actBtn) return;
+
+        const ver = u.currentVersion || '1.1.0';
+        pill.textContent = u.status === 'ready' && u.availableVersion ? `v${ver} → v${u.availableVersion}` : `v${ver}`;
+        pill.style.background = u.status === 'ready' ? 'var(--success-bg)' : (u.status === 'available' ? 'rgba(255, 79, 0, 0.14)' : 'var(--well-alt)');
+        pill.style.color = u.status === 'ready' ? 'var(--success-ink)' : (u.status === 'available' ? '#A83200' : 'var(--ink-secondary)');
+
+        if (track && bar) {
+          const isDl = u.status === 'downloading';
+          track.hidden = !isDl;
+          bar.style.transform = `scaleX(${isDl ? (Math.max(0, Math.min(100, Number(u.progress || 0))) / 100).toFixed(3) : 0})`;
+        }
+
+        checkBtn.disabled = u.status === 'checking' || u.status === 'downloading';
+        checkBtn.textContent = u.status === 'checking' ? 'Checking…' : 'Check for updates';
+
+        if (u.status === 'ready') {
+          txt.textContent = `Update v${u.availableVersion} downloaded & verified. Restart to switch now, or it applies next launch.`;
+          actBtn.textContent = 'Restart to update';
+          actBtn.hidden = false;
+        } else if (u.status === 'downloading') {
+          txt.textContent = `Downloading v${u.availableVersion || ''} (${Number(u.progress || 0)}%)…`;
+          actBtn.hidden = true;
+        } else if (u.status === 'available') {
+          if (u.canSelfUpdate) {
+            txt.textContent = `Version v${u.availableVersion} is available on GitHub.`;
+            actBtn.textContent = `Install v${u.availableVersion}`;
+            actBtn.hidden = false;
+          } else {
+            txt.textContent = `Version v${u.availableVersion} is available on GitHub Releases.`;
+            actBtn.textContent = 'Open release';
+            actBtn.hidden = false;
+          }
+        } else if (u.status === 'up-to-date') {
+          txt.textContent = `You are on the latest release (v${ver}).`;
+          actBtn.hidden = true;
+        } else if (u.status === 'error') {
+          txt.textContent = u.error ? `Update check failed: ${u.error}` : 'Could not reach update server.';
+          actBtn.hidden = true;
+        } else {
+          txt.textContent = u.canSelfUpdate
+            ? 'Automatically checks & applies AppImage updates in the background.'
+            : 'Running local bridge — check GitHub Releases for new AppImage builds.';
+          actBtn.hidden = true;
+        }
+      }
+
+      async function initAppUpdater() {
+        const desktopUpd = window.jblDesktop?.updater;
+        if (desktopUpd) {
+          desktopUpd.onStateChange((st) => applyAppUpdateState(st, { toastOnReady: true }));
+          try {
+            const st = await desktopUpd.getState();
+            applyAppUpdateState(st, { toastOnReady: false });
+          } catch (_) {}
+          return;
+        }
+        try {
+          const res = await fetch('/api/app-update');
+          const d = await res.json();
+          if (res.ok && d) applyAppUpdateState(d, { toastOnReady: false });
+        } catch (_) {}
       }
 
       function hostIconSvg(kind, size = 18) {
@@ -11006,6 +11179,9 @@
         $('cfg-sw-autoreconnect').addEventListener('click', () => {
           saveConfig({ auto_reconnect: !state.config.auto_reconnect }, 'Auto-reconnect updated');
         });
+        $('cfg-sw-autoupdate')?.addEventListener('click', () => {
+          saveConfig({ auto_update: !(state.config.auto_update ?? true) }, 'Auto-update updated');
+        });
         $('cfg-sw-lowbat').addEventListener('click', () => {
           saveConfig({ low_battery_alert: !state.config.low_battery_alert }, 'Low battery alert updated');
         });
@@ -11072,6 +11248,41 @@
             state.volumeGuard = res.volume_guard;
             renderVolumeGuard();
           }
+        });
+        $('btn-upd-check')?.addEventListener('click', async () => {
+          const desktopUpd = window.jblDesktop?.updater;
+          if (desktopUpd) {
+            applyAppUpdateState({ status: 'checking', error: null }, { toastOnReady: false });
+            const st = await desktopUpd.checkNow();
+            applyAppUpdateState(st, { toastOnReady: false });
+            if (st.status === 'up-to-date') showToast(`Up to date (v${st.currentVersion})`);
+            else if (st.status === 'ready') showToast(`Update v${st.availableVersion} ready — restart to apply`);
+            else if (st.status === 'error') showToast(st.error || 'Update check failed', { type: 'error' });
+            return;
+          }
+          applyAppUpdateState({ status: 'checking', error: null }, { toastOnReady: false });
+          const d = await apiPost('/api/app-update/check', {});
+          if (d) {
+            applyAppUpdateState(d, { toastOnReady: false });
+            if (d.status === 'up-to-date') showToast(`Up to date (v${d.currentVersion})`);
+            else if (d.status === 'available') showToast(`Update v${d.availableVersion} available`);
+          } else {
+            applyAppUpdateState({ status: 'error', error: 'Update check failed' }, { toastOnReady: false });
+          }
+        });
+        $('btn-upd-action')?.addEventListener('click', async () => {
+          const desktopUpd = window.jblDesktop?.updater;
+          const u = state.appUpdate || {};
+          if (u.status === 'ready' && desktopUpd) {
+            await desktopUpd.restartNow();
+            return;
+          }
+          if (u.status === 'available' && u.canSelfUpdate && desktopUpd) {
+            const st = await desktopUpd.installNow();
+            applyAppUpdateState(st, { toastOnReady: true });
+            return;
+          }
+          if (u.releaseUrl) window.open(u.releaseUrl, '_blank', 'noopener');
         });
 
         // Backup Export / Import
@@ -11362,6 +11573,7 @@
       enhanceSelects();
       initTooltips();
       initAcousticCanvas();
+      initAppUpdater();
       connectEventStream();
       bindEvents();
       bootSequence();
