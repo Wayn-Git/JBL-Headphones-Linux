@@ -1,0 +1,211 @@
+name: Build and Release AppImage
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: appimage-release
+  cancel-in-progress: false
+
+jobs:
+  verify-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run verification tests
+        run: |
+          python3 -m py_compile jbl.py server.py
+          node --check electron/main.js
+          node --check electron/preload.js
+          node --check electron/updater.js
+          python3 - <<'PYEOF'
+          import json, re, subprocess, sys, tempfile, time, urllib.request, jbl
+          with open("web/index.html", encoding="utf-8") as f:
+              html = f.read()
+          for i, s in enumerate(re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)):
+              p = subprocess.run(["node", "-e", "const vm=require('vm');new vm.Script(require('fs').readFileSync(0,'utf8'));"], input=s, text=True, capture_output=True)
+              assert p.returncode == 0, f"Inline script {i} syntax error: {p.stderr}"
+          for name, spec in jbl.OFFICIAL_EQ_PRESETS.items():
+              bands = jbl.normalize_eq_bands(freqs=spec["freqs"], gains=spec["gains"], qs=spec["q"])
+              rt, coef, _ = jbl.synthesize_peq_payloads(bands)
+              assert len(rt) == 425 and len(coef) == 424
+              assert jbl.identify_eq_preset(jbl.parse_peq_ui_data(jbl.build_peq_ui_data(bands))["bands"], 3) == name
+          with tempfile.TemporaryDirectory() as tmp:
+              import os
+              env = {**os.environ, "XDG_CONFIG_HOME": tmp}
+              proc = subprocess.Popen([sys.executable, "-u", "server.py", "--demo", "--no-open", "--port", "0", "--host", "127.0.0.1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+              try:
+                  url = None
+                  t0 = time.time()
+                  while time.time() - t0 < 10:
+                      line = proc.stdout.readline()
+                      m = re.match(r"^JBL_READY_URL=(http://127\.0\.0\.1:\d+)\s*$", line)
+                      if m:
+                          url = m.group(1)
+                          break
+                  assert url, f"Server failed: {proc.stderr.read()}"
+                  with urllib.request.urlopen(url + "/api/status", timeout=5) as r:
+                      assert json.loads(r.read().decode())["ok"] is True
+                  with urllib.request.urlopen(url + "/api/app-update", timeout=5) as r:
+                      assert "currentVersion" in json.loads(r.read().decode())
+              finally:
+                  proc.terminate()
+                  proc.wait(timeout=5)
+          print("Verification suite passed.")
+          PYEOF
+
+      - name: Determine whether release build is needed
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHOULD_RELEASE="true"
+          if [ "${GITHUB_REF_TYPE}" = "branch" ] && [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            BEFORE_SHA="${{ github.event.before }}"
+            if [ -n "${BEFORE_SHA}" ] && [ "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              CHANGED="$(git diff --name-only "${BEFORE_SHA}" "${GITHUB_SHA}" -- jbl.py server.py web/ electron/ build_appimage.sh install.sh .github/workflows/release.yml || true)"
+              if [ -z "${CHANGED}" ]; then
+                SHOULD_RELEASE="false"
+              fi
+            fi
+          fi
+          echo "should_release=${SHOULD_RELEASE}" >> "${GITHUB_OUTPUT}"
+          if [ "${SHOULD_RELEASE}" != "true" ]; then
+            echo "No application code changes detected; skipping AppImage release."
+            exit 0
+          fi
+
+          PKG_VER="$(python3 -c 'import json; print(json.load(open("electron/package.json"))["version"])')"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            HEAD_TAG="$(git tag --points-at HEAD 'v*' | sort -V | tail -n1 || true)"
+            if [ -n "${HEAD_TAG}" ]; then
+              TAG="${HEAD_TAG}"
+              VERSION="${TAG#v}"
+            elif ! git rev-parse -q --verify "refs/tags/v${PKG_VER}" >/dev/null 2>&1; then
+              TAG="v${PKG_VER}"
+              VERSION="${PKG_VER}"
+            else
+              MAJOR_MINOR="$(echo "${PKG_VER}" | awk -F. '{print $1 "." $2}')"
+              MAX_PATCH="$(git tag -l "v${MAJOR_MINOR}.*" | sed -E 's/^v[0-9]+\.[0-9]+\.([0-9]+).*/\1/' | grep -E '^[0-9]+$' | sort -n | tail -n1 || true)"
+              NEXT_PATCH=$(( ${MAX_PATCH:-0} + 1 ))
+              VERSION="${MAJOR_MINOR}.${NEXT_PATCH}"
+              TAG="v${VERSION}"
+            fi
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved release tag=${TAG} version=${VERSION}"
+
+      - name: Install AppImage build tools
+        if: steps.meta.outputs.should_release == 'true'
+        run: sudo apt-get update && sudo apt-get install -y squashfs-tools
+
+      - name: Cache Electron & AppImage runtime
+        if: steps.meta.outputs.should_release == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/appimage-runtime
+          key: appimage-deps-${{ runner.os }}-v35.7.5
+
+      - name: Build AppImage and manifest
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+          APP_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ./build_appimage.sh
+          APPIMAGE_FILE="JBL-Tune-770NC-Control-Center-x86_64.AppImage"
+          SHA256="$(awk '{print $1}' "${APPIMAGE_FILE}.sha256")"
+          SIZE="$(stat -c%s "${APPIMAGE_FILE}")"
+          PREV_TAG="$(git tag -l 'v*' --sort=-v:refname | grep -Fxv "${{ steps.meta.outputs.tag }}" | head -n1 || true)"
+          if [ -n "${PREV_TAG}" ]; then
+            NOTES="$(git log --pretty=format:'- %s (%h)' "${PREV_TAG}..HEAD" | head -n 40)"
+          else
+            NOTES="$(git log --pretty=format:'- %s (%h)' -n 15)"
+          fi
+          python3 - "${APPIMAGE_FILE}" "${steps.meta.outputs.version}" "${steps.meta.outputs.tag}" "${GITHUB_SHA}" "${SHA256}" "${SIZE}" "${GITHUB_REPOSITORY}" "${NOTES}" <<'PYEOF'
+          import datetime, json, sys
+          asset, ver, tag, sha_git, sha256, size, repo, notes = sys.argv[1:9]
+          manifest = {
+              "version": ver,
+              "tag": tag,
+              "commit": sha_git,
+              "short_commit": sha_git[:7],
+              "published_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "asset_name": asset,
+              "download_url": f"https://github.com/{repo}/releases/download/{tag}/{asset}",
+              "release_url": f"https://github.com/{repo}/releases/tag/{tag}",
+              "sha256": sha256,
+              "size": int(size),
+              "notes": notes,
+          }
+          with open("latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\n")
+          PYEOF
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          VER="${{ steps.meta.outputs.version }}"
+          APPIMAGE_FILE="JBL-Tune-770NC-Control-Center-x86_64.AppImage"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${APPIMAGE_FILE}" "${APPIMAGE_FILE}.sha256" "latest.json" --clobber
+          else
+            BODY_FILE="$(mktemp)"
+            python3 - "${VER}" "${TAG}" "${GITHUB_REPOSITORY}" <<'PYEOF' > "${BODY_FILE}"
+          import json, sys
+          ver, tag, repo = sys.argv[1:4]
+          m = json.load(open("latest.json", encoding="utf-8"))
+          print(f"## JBL Tune 770NC Control Center {tag}\n")
+          print(f"Desktop AppImage (`x86_64`) with background auto-updates enabled.\n")
+          print("### Changes")
+          print(m.get("notes") or "- Automated build release")
+          print("\n### One-command Linux install / update")
+          print("```bash")
+          print(f"curl -fsSL https://raw.githubusercontent.com/{repo}/main/install.sh | bash")
+          print("```")
+          PYEOF
+            gh release create "${TAG}" \
+              "${APPIMAGE_FILE}" \
+              "${APPIMAGE_FILE}.sha256" \
+              "latest.json" \
+              --target "${GITHUB_SHA}" \
+              --title "${TAG} — JBL Tune 770NC Control Center" \
+              --notes-file "${BODY_FILE}" \
+              --latest
+            rm -f "${BODY_FILE}"
+          fi

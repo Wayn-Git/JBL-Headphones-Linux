@@ -10,3 +10,5 @@ apk/
 jadx/
 .appimage-build/
 *.AppImage
+*.AppImage.sha256
+latest.json

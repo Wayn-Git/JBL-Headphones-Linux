@@ -38,6 +38,16 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 
 echo "==> Installing JBL Tune 770NC Control Center"
 if curl -fsSL --retry 2 -o "${TMP_DIR}/${APPIMAGE_NAME}" "${RELEASE_URL}"; then
+  if curl -fsSL --retry 1 -o "${TMP_DIR}/${APPIMAGE_NAME}.sha256" "${RELEASE_URL}.sha256" 2>/dev/null; then
+    EXPECTED_SHA="$(awk '{print $1}' "${TMP_DIR}/${APPIMAGE_NAME}.sha256" | tr -d '[:space:]')"
+    if [ -n "${EXPECTED_SHA}" ] && command -v sha256sum >/dev/null 2>&1; then
+      ACTUAL_SHA="$(sha256sum "${TMP_DIR}/${APPIMAGE_NAME}" | awk '{print $1}')"
+      if [ "${ACTUAL_SHA}" != "${EXPECTED_SHA}" ]; then
+        echo "Checksum verification failed for downloaded AppImage." >&2
+        exit 1
+      fi
+    fi
+  fi
   chmod +x "${TMP_DIR}/${APPIMAGE_NAME}"
   mv "${TMP_DIR}/${APPIMAGE_NAME}" "${INSTALL_PATH}"
 else
