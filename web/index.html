@@ -660,16 +660,19 @@
       flex-direction: column;
       gap: 12px;
       opacity: 0;
+      visibility: hidden;
       transform-origin: top right;
-      transform: translateY(-4px) scale(0.97);
+      transform: translate3d(0, -10px, 0) scale(0.92);
       pointer-events: none;
       will-change: opacity, transform;
-      transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-spring);
+      transition: opacity 180ms cubic-bezier(0.32, 0.72, 0, 1), transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 240ms;
     }
     .switcher-popover.open {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      visibility: visible;
+      transform: translate3d(0, 0, 0) scale(1);
       pointer-events: auto;
+      transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1.08, 0.36, 1), visibility 0s linear 0s;
     }
     .hosts-list {
       display: flex;
@@ -1363,6 +1366,24 @@
       margin-top: 2px;
       line-height: 1.45;
     }
+    .sys-row-sub-warn {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      min-width: 0;
+      line-height: 1.38;
+    }
+    .sys-row-sub-warn svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      margin-top: calc((1.38em - 14px) / 2);
+      transform: translateY(-0.5px);
+    }
+    .sys-row-sub-warn span {
+      min-width: 0;
+      overflow-wrap: break-word;
+    }
     .system-card .seg-well {
       padding: 4px;
       border-radius: 13px;
@@ -1826,15 +1847,18 @@
       gap: 14px;
       z-index: 60;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
       will-change: opacity, transform;
-      transform: scale(0.93) translateY(8px);
-      transition: opacity 200ms var(--ease-out), transform 280ms var(--ease-spring);
+      transform: translate3d(0, 10px, 0) scale(0.92);
+      transition: opacity 180ms cubic-bezier(0.32, 0.72, 0, 1), transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 240ms;
     }
     .pp.open {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
-      transform: scale(1) translateY(0);
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1.08, 0.36, 1), visibility 0s linear 0s;
     }
     .pp h3 {
       margin: 0;
@@ -2112,11 +2136,11 @@
       position: fixed;
       width: 300px;
       transform-origin: top right;
-      transform: scale(0.94) translateY(-8px);
+      transform: translate3d(0, -10px, 0) scale(0.92);
       z-index: 950;
     }
     .battery-popover.open {
-      transform: scale(1) translateY(0);
+      transform: translate3d(0, 0, 0) scale(1);
     }
 
     .mu {
@@ -2129,15 +2153,19 @@
       min-width: 196px;
       z-index: 960;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transform: scale(0.94) translateY(-6px);
+      will-change: opacity, transform;
+      transform: translate3d(0, -8px, 0) scale(0.92);
       transform-origin: top right;
-      transition: opacity 150ms var(--ease-out), transform 240ms var(--ease-spring);
+      transition: opacity 160ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 220ms;
     }
     .mu.open {
       opacity: 1;
+      visibility: visible;
       pointer-events: auto;
-      transform: scale(1) translateY(0);
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1.08, 0.36, 1), visibility 0s linear 0s;
     }
     .mi {
       width: 100%;
@@ -3622,10 +3650,16 @@
       padding: 16px;
       overscroll-behavior: contain;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transition: opacity 240ms var(--ease-out);
+      transition: opacity 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 240ms;
     }
-    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+    }
     .modal-panel {
       width: 440px;
       max-width: 100%;
@@ -3641,12 +3675,14 @@
       gap: 18px;
       box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
       opacity: 0;
-      transform: scale(0.93) translateY(14px);
-      transition: transform 360ms var(--ease-spring), opacity 220ms var(--ease-out);
+      will-change: transform, opacity;
+      transform: translate3d(0, 16px, 0) scale(0.93);
+      transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 180ms cubic-bezier(0.32, 0.72, 0, 1);
     }
     .modal-backdrop.open .modal-panel {
       opacity: 1;
-      transform: scale(1) translateY(0);
+      transform: translate3d(0, 0, 0) scale(1);
+      transition: transform 380ms cubic-bezier(0.22, 1.08, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .modal-panel h2 {
       margin: 0;
@@ -3969,10 +4005,11 @@
       .card-title { font-size: 17px; letter-spacing: -0.018em; line-height: 1.25; }
       .icon-box { width: 32px; height: 32px; border-radius: 9px; }
       .icon-box svg { width: 16px; height: 16px; }
-      .pill-switch { width: 82px; height: 32px; font-size: 12.5px; }
-      .pill-switch::before { content: ""; position: absolute; inset: -7px -2px; }
-      .pill-switch-thumb { top: 2.5px; bottom: 2.5px; left: 2.5px; width: 35px; }
-      .pill-switch[aria-checked="true"] .pill-switch-thumb { transform: translateX(36px); }
+      .pill-switch { width: 88px; height: 34px; font-size: 12.5px; }
+      .pill-switch::before { content: ""; position: absolute; inset: -6px -2px; }
+      .pill-switch-thumb { top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); }
+      .pill-switch[aria-checked="true"] .pill-switch-thumb { transform: translateX(100%); }
+      .pill-switch-on { gap: 4px; }
       .sw { width: 46px; height: 26px; border-radius: 13px; }
       .sw::before { inset: -9px; }
       .sw::after { top: 3px; left: 3px; width: 20px; height: 20px; }
@@ -4328,11 +4365,16 @@
         -webkit-backdrop-filter: none;
         box-shadow: 0 -10px 40px rgba(20, 18, 16, 0.24), 0 0 0 1px rgba(21, 20, 18, 0.08);
         transform-origin: bottom center;
-        transform: translate3d(0, 28px, 0);
-        transition: opacity 180ms var(--ease-out), transform 240ms var(--ease-spring);
+        transform: translate3d(0, 56px, 0) scale(0.97);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1), transform 260ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 260ms;
       }
       .apo-popover.open {
-        transform: translate3d(0, 0, 0);
+        opacity: 1;
+        visibility: visible;
+        transform: translate3d(0, 0, 0) scale(1);
+        transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
       }
       .apo-popover::before {
         content: "";
@@ -4363,15 +4405,18 @@
         -webkit-backdrop-filter: none;
         box-shadow: 0 -10px 36px rgba(20, 18, 16, 0.2), 0 0 0 1px rgba(21, 20, 18, 0.08);
         transform-origin: bottom center;
-        transform: translate3d(0, 28px, 0);
+        transform: translate3d(0, 56px, 0) scale(0.97);
         opacity: 0;
+        visibility: hidden;
         will-change: opacity, transform;
-        transition: opacity 180ms var(--ease-out), transform 240ms var(--ease-spring);
+        transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1), transform 260ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 260ms;
         z-index: 965;
       }
       .switcher-popover.open, .battery-popover.open {
         opacity: 1;
-        transform: translate3d(0, 0, 0);
+        visibility: visible;
+        transform: translate3d(0, 0, 0) scale(1);
+        transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
       }
       /* Laws of UX: Fitts's Law >=44x44 CSS px extended touch hit-areas & safe gaps */
       .skip-link { min-height: 44px; display: inline-flex; align-items: center; }
@@ -4452,10 +4497,17 @@
         background: #FAF8F5;
         box-shadow: 0 -10px 40px rgba(20, 18, 16, 0.24);
         transform-origin: bottom center !important;
-        transform: translate3d(0, 22px, 0);
-        transition: opacity 160ms var(--ease-out), transform 220ms var(--ease-spring);
+        transform: translate3d(0, 52px, 0) scale(0.97);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 180ms cubic-bezier(0.32, 0.72, 0, 1), transform 240ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 240ms;
       }
-      .mu.open { transform: translate3d(0, 0, 0); }
+      .mu.open {
+        opacity: 1;
+        visibility: visible;
+        transform: translate3d(0, 0, 0) scale(1);
+        transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+      }
       .mu::before {
         content: "";
         display: block;
@@ -4481,8 +4533,8 @@
         border-radius: 24px;
         padding: 14px 18px calc(20px + var(--sab));
         max-height: 86dvh;
-        transform: translate3d(0, 24px, 0);
-        transition: transform 220ms var(--ease-spring), opacity 160ms var(--ease-out);
+        transform: translate3d(0, 56px, 0) scale(0.97);
+        transition: transform 250ms cubic-bezier(0.32, 0.72, 0, 1), opacity 190ms cubic-bezier(0.32, 0.72, 0, 1);
         gap: 14px;
       }
       .modal-panel::before {
@@ -4495,7 +4547,10 @@
         margin: -2px auto 2px;
         flex: none;
       }
-      .modal-backdrop.open .modal-panel { transform: translate3d(0, 0, 0); }
+      .modal-backdrop.open .modal-panel {
+        transform: translate3d(0, 0, 0) scale(1);
+        transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
       .modal-panel .ft .btn { min-height: 44px; }
       .state-stage {
         padding: calc(24px + var(--sat)) 18px calc(28px + var(--sab));
@@ -4979,7 +5034,7 @@
                 <button class="apo-seg tap apo-btn" type="button" role="radio" data-apo="120" aria-checked="false">120m</button>
                 <button id="btn-apo-mode-custom" class="apo-seg tap" type="button" role="radio" aria-checked="false">Custom</button>
               </div>
-              <div id="apo-custom-popover" class="pp apo-popover" role="dialog" aria-label="Custom auto power off timer" hidden>
+              <div id="apo-custom-popover" class="pp apo-popover" role="dialog" aria-label="Custom auto power off timer" aria-hidden="true" inert>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                   <h3>Auto power off after</h3>
                   <button id="btn-apo-popover-close" class="btn btn-sm btn-icon-sm" type="button" aria-label="Close timer picker" style="background:transparent;color:var(--ink-muted)">
@@ -5061,21 +5116,19 @@
             </div>
 
             <div class="sys-row sys-row-sep sys-row-nowrap">
-              <div style="display:flex;gap:11px;align-items:center;min-width:0">
+              <div style="display:flex;gap:11px;align-items:center;min-width:0;flex:1 1 auto">
                 <span class="icon-box" aria-hidden="true">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"></path></svg>
                 </span>
-                <div style="min-width:0">
+                <div style="min-width:0;flex:1 1 auto">
                   <div class="sys-row-title">LE Audio</div>
-                  <div class="sys-row-sub">
-                    <span style="display:inline-flex;align-items:center;gap:5px">
-                      <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg>
-                      Changing this restarts the headset
-                    </span>
+                  <div class="sys-row-sub sys-row-sub-warn">
+                    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    <span>Restarts headset when changed</span>
                   </div>
                 </div>
               </div>
-              <button id="sw-le" class="sw" type="button" role="switch" aria-checked="false" aria-label="LE Audio" data-tip="Restarts the headset" data-tip-warn="true"></button>
+              <button id="sw-le" class="sw" type="button" role="switch" aria-checked="false" aria-label="LE Audio" data-tip="Restarts the headset" data-tip-warn="true" style="flex:none"></button>
             </div>
           </div>
 
@@ -5817,7 +5870,7 @@
   </div>
 
   <!-- Floating Audio Source Switcher Popover -->
-  <div id="switcher-popover" class="switcher-popover" role="dialog" aria-label="Audio Source Switcher">
+  <div id="switcher-popover" class="switcher-popover" role="dialog" aria-label="Audio Source Switcher" aria-hidden="true" inert>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
         <div style="font-size:15px;font-weight:700;letter-spacing:-0.015em">Audio Source</div>
@@ -5829,7 +5882,7 @@
   </div>
 
   <!-- Floating Battery Popover (.pp from Small-Popups) -->
-  <div id="battery-popover" class="pp battery-popover" role="dialog" aria-label="Headset battery details" hidden>
+  <div id="battery-popover" class="pp battery-popover" role="dialog" aria-label="Headset battery details" aria-hidden="true" inert>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <h3>Battery</h3>
       <span id="bat-pop-tag" class="tag tg">Good</span>
@@ -5842,7 +5895,7 @@
   </div>
 
   <!-- Shared Floating Menu (.mu) & Custom Dropdown Menu -->
-  <div id="ui-dropdown-menu" class="mu" role="menu" hidden></div>
+  <div id="ui-dropdown-menu" class="mu" role="menu" aria-hidden="true" inert></div>
 
   <!-- Shared Floating Tooltip (.tip) -->
   <div id="ui-tooltip" class="tip" role="tooltip" hidden></div>
@@ -5863,7 +5916,7 @@
   </div>
 
   <!-- LE Audio Confirmation Modal (from Modals.dc.html) -->
-  <div id="modal-le" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-le-title" hidden>
+  <div id="modal-le" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-le-title" aria-hidden="true" inert>
     <div class="modal-panel">
       <span class="ib" aria-hidden="true" style="background:var(--warn-bg);color:var(--warn-ink)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"></path></svg>
@@ -5878,7 +5931,7 @@
   </div>
 
   <!-- Remote Shutdown Confirmation Modal (from Modals.dc.html) -->
-  <div id="modal-shutdown" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-shutdown-title" hidden>
+  <div id="modal-shutdown" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-shutdown-title" aria-hidden="true" inert>
     <div class="modal-panel">
       <span class="ib" aria-hidden="true" style="background:var(--danger-bg);color:var(--danger-ink)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9M6.3 6.8a8 8 0 1011.4 0"></path></svg>
@@ -5893,7 +5946,7 @@
   </div>
 
   <!-- Save As Scene Modal (from Modals.dc.html) -->
-  <div id="modal-scene" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-scene-title" hidden>
+  <div id="modal-scene" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-scene-title" aria-hidden="true" inert>
     <form id="form-new-scene" class="modal-panel">
       <h2 id="modal-scene-title">Save as scene</h2>
       <div>
@@ -5926,7 +5979,7 @@
   </div>
 
   <!-- Delete Scene Confirmation Modal (from Small-Popups.dc.html) -->
-  <div id="modal-delete-scene" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-del-scene-title" hidden>
+  <div id="modal-delete-scene" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-del-scene-title" aria-hidden="true" inert>
     <div class="modal-panel">
       <span class="ib" aria-hidden="true" style="background:var(--danger-bg);color:var(--danger-ink)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"></path></svg>
@@ -5941,7 +5994,7 @@
   </div>
 
   <!-- Rename Scene Modal -->
-  <div id="modal-rename-scene" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-ren-scene-title" hidden>
+  <div id="modal-rename-scene" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-ren-scene-title" aria-hidden="true" inert>
     <form id="form-rename-scene" class="modal-panel">
       <h2 id="modal-ren-scene-title">Rename scene</h2>
       <div>
@@ -6130,6 +6183,7 @@
         activeHostId: 'pc',
         activeHostName: '',
         activeHostKind: 'pc',
+        manualHandoff: false,
         addHostOpen: false,
         addHostKind: 'phone',
         defaultSink: null,
@@ -7219,6 +7273,7 @@
         if (Array.isArray(d.phones)) state.phones = d.phones;
         if (Array.isArray(d.hosts)) state.hosts = d.hosts;
         if (d.active_host) state.activeHost = d.active_host;
+        if ('manual_handoff' in d) state.manualHandoff = Boolean(d.manual_handoff);
         if (d.active_host_id) state.activeHostId = d.active_host_id;
         if (d.active_host_name) state.activeHostName = d.active_host_name;
         if (d.active_host_kind) state.activeHostKind = d.active_host_kind;
@@ -7285,7 +7340,11 @@
       function closeSwitcherPopover() {
         const pop = $('switcher-popover');
         const btn = $('btn-switcher');
-        if (pop) pop.classList.remove('open');
+        if (pop) {
+          pop.classList.remove('open');
+          pop.setAttribute('aria-hidden', 'true');
+          pop.inert = true;
+        }
         if (btn) btn.setAttribute('aria-expanded', 'false');
       }
 
@@ -7306,6 +7365,7 @@
           setHandoffBusy(null);
           closeSwitcherPopover();
           if (d && d.ok) {
+            state.manualHandoff = true;
             state.activeHost = 'phone';
             state.activeHostId = targetId;
             state.activeHostName = targetName;
@@ -7339,6 +7399,7 @@
           setHandoffBusy(null);
           closeSwitcherPopover();
           if (d && d.ok) {
+            state.manualHandoff = false;
             state.activeHost = 'pc';
             state.activeHostId = 'pc';
             state.activeHostKind = 'pc';
@@ -8303,7 +8364,8 @@
           const discTitle = $('disc-title');
           const discDesc = $('disc-desc');
           const discConnectBtn = $('btn-disc-connect');
-          if (state.activeHost === 'phone' && ph && !window.__jblAndroid) {
+          const isHandedOff = Boolean(state.manualHandoff && state.activeHost === 'phone' && ph && !window.__jblAndroid);
+          if (isHandedOff) {
             if (statusPill) statusPill.textContent = 'Handed off';
             if (discTitle) discTitle.textContent = `Audio handed off to ${ph.name}`;
             if (discDesc) discDesc.textContent = 'Switch back anytime when you are done on your phone.';
@@ -8313,7 +8375,8 @@
             if (discDesc) discDesc.textContent = 'Turn on your headphones and connect via Bluetooth.';
           }
           if (discConnectBtn) {
-            discConnectBtn.innerHTML = `<span class="sp" aria-hidden="true"></span>${window.__jblAndroid ? 'Reconnect' : 'Switch to PC'}`;
+            const btnLabel = isHandedOff ? 'Switch to PC' : 'Reconnect';
+            discConnectBtn.innerHTML = `<span class="sp" aria-hidden="true"></span>${btnLabel}`;
           }
         }
         if (state.conn === 'busy') {
@@ -8585,13 +8648,18 @@
           const shouldOpen = Boolean(state.apoOn && state.apoPopoverOpen);
           $('apo-body').dataset.popoverOpen = String(shouldOpen);
           if (shouldOpen) {
-            apoPopover.hidden = false;
-            requestAnimationFrame(() => apoPopover.classList.add('open'));
+            apoPopover.inert = false;
+            apoPopover.setAttribute('aria-hidden', 'false');
+            if (!apoPopover.classList.contains('open')) {
+              void apoPopover.offsetWidth;
+              requestAnimationFrame(() => {
+                if (state.apoOn && state.apoPopoverOpen) apoPopover.classList.add('open');
+              });
+            }
           } else {
             apoPopover.classList.remove('open');
-            setTimeout(() => {
-              if (!apoPopover.classList.contains('open')) apoPopover.hidden = true;
-            }, 220);
+            apoPopover.setAttribute('aria-hidden', 'true');
+            apoPopover.inert = true;
           }
         }
         if (apoCustomIn && apoCustomBtn) {
@@ -9887,9 +9955,8 @@
         const menu = $('ui-dropdown-menu');
         if (!menu) return;
         menu.classList.remove('open');
-        setTimeout(() => {
-          if (!menu.classList.contains('open')) menu.hidden = true;
-        }, 170);
+        menu.setAttribute('aria-hidden', 'true');
+        menu.inert = true;
         if (activeMenuTarget) activeMenuTarget.setAttribute('aria-expanded', 'false');
         activeMenuTarget = null;
         activeMenuCleanups.forEach((fn) => fn());
@@ -9925,7 +9992,8 @@
           });
           menu.appendChild(btn);
         });
-        menu.hidden = false;
+        menu.inert = false;
+        menu.setAttribute('aria-hidden', 'false');
         if (window.matchMedia('(max-width: 767px)').matches) {
           menu.style.minWidth = '';
           menu.style.left = '';
@@ -9950,6 +10018,7 @@
             menu.style.transformOrigin = 'top right';
           }
         }
+        void menu.offsetWidth;
         requestAnimationFrame(() => menu.classList.add('open'));
         const onDocClick = (e) => {
           if (!menu.contains(e.target) && !anchorEl.contains(e.target)) closeDropdownMenu();
@@ -10027,7 +10096,6 @@
         pop.style.top = `${Math.round(r.bottom + 10)}px`;
         pop.style.right = `${right}px`;
       }
-      let batteryHideTimer = null;
       let batteryOpenFrame = null;
       function closeBatteryPopover() {
         const pop = $('battery-popover');
@@ -10038,12 +10106,9 @@
           batteryOpenFrame = null;
         }
         pop.classList.remove('open');
+        pop.setAttribute('aria-hidden', 'true');
+        pop.inert = true;
         if (btn) btn.setAttribute('aria-expanded', 'false');
-        if (batteryHideTimer) clearTimeout(batteryHideTimer);
-        batteryHideTimer = setTimeout(() => {
-          batteryHideTimer = null;
-          if (!pop.classList.contains('open')) pop.hidden = true;
-        }, 300);
       }
 
       function showTooltip(target) {
@@ -10103,7 +10168,9 @@
         lastModalTrigger = triggerEl || document.activeElement;
         const el = $(id);
         $('app-shell').setAttribute('inert', '');
-        el.hidden = false;
+        el.inert = false;
+        el.setAttribute('aria-hidden', 'false');
+        void el.offsetWidth;
         requestAnimationFrame(() => {
           el.classList.add('open');
           const firstFocus = el.querySelector('input, button');
@@ -10113,14 +10180,15 @@
       function closeModal(id) {
         const el = $(id);
         el.classList.remove('open');
+        el.setAttribute('aria-hidden', 'true');
+        el.inert = true;
         $('app-shell').removeAttribute('inert');
         setTimeout(() => {
-          if (!el.classList.contains('open')) el.hidden = true;
-          if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
+          if (!el.classList.contains('open') && lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
             lastModalTrigger.focus();
             lastModalTrigger = null;
           }
-        }, 240);
+        }, 260);
       }
 
       function flashShortcutGroup(ch) {
@@ -11596,42 +11664,36 @@
           }
           const pop = $('battery-popover');
           const btn = $('header-battery');
-          const willOpen = pop.hidden || (!pop.classList.contains('open') && btn.getAttribute('aria-expanded') !== 'true');
+          const willOpen = !pop.classList.contains('open') && btn.getAttribute('aria-expanded') !== 'true';
           if (batteryOpenFrame) {
             cancelAnimationFrame(batteryOpenFrame);
             batteryOpenFrame = null;
           }
           if (willOpen) {
-            if (batteryHideTimer) {
-              clearTimeout(batteryHideTimer);
-              batteryHideTimer = null;
-            }
-            pop.classList.remove('open');
-            pop.hidden = false;
+            pop.inert = false;
+            pop.setAttribute('aria-hidden', 'false');
             btn.setAttribute('aria-expanded', 'true');
             renderBatteryPopover({ resetBar: true });
             positionBatteryPopover();
             void pop.offsetWidth;
             batteryOpenFrame = requestAnimationFrame(() => {
-              batteryOpenFrame = requestAnimationFrame(() => {
-                batteryOpenFrame = null;
-                if (pop.hidden || btn.getAttribute('aria-expanded') !== 'true') return;
-                pop.classList.add('open');
-                const bar = $('bat-pop-bar');
-                if (bar && bar.dataset.targetScale) bar.style.transform = `scaleX(${bar.dataset.targetScale})`;
-              });
+              batteryOpenFrame = null;
+              if (btn.getAttribute('aria-expanded') !== 'true') return;
+              pop.classList.add('open');
+              const bar = $('bat-pop-bar');
+              if (bar && bar.dataset.targetScale) bar.style.transform = `scaleX(${bar.dataset.targetScale})`;
             });
           } else {
             closeBatteryPopover();
           }
         });
         window.addEventListener('resize', () => {
-          if (!$('battery-popover').hidden) positionBatteryPopover();
+          if ($('battery-popover').classList.contains('open')) positionBatteryPopover();
         });
         document.addEventListener('click', (e) => {
           const pop = $('battery-popover');
           const btn = $('header-battery');
-          if (pop && !pop.hidden && !pop.contains(e.target) && btn && !btn.contains(e.target)) {
+          if (pop && pop.classList.contains('open') && !pop.contains(e.target) && btn && !btn.contains(e.target)) {
             closeBatteryPopover();
           }
         });
@@ -11880,15 +11942,15 @@
           }
           if (willOpen) {
             positionSwitcherPopover();
+            pop.inert = false;
+            pop.setAttribute('aria-hidden', 'false');
             btn.setAttribute('aria-expanded', 'true');
             void pop.offsetWidth;
             switcherOpenFrame = requestAnimationFrame(() => {
-              switcherOpenFrame = requestAnimationFrame(() => {
-                switcherOpenFrame = null;
-                if (btn.getAttribute('aria-expanded') !== 'true') return;
-                pop.classList.add('open');
-                loadBluetoothDevices(false);
-              });
+              switcherOpenFrame = null;
+              if (btn.getAttribute('aria-expanded') !== 'true') return;
+              pop.classList.add('open');
+              loadBluetoothDevices(false);
             });
             if (!switcherPollTimer) {
               switcherPollTimer = setInterval(() => {
