@@ -8040,6 +8040,13 @@
           transitionConnection('disconnected');
         });
 
+        es.addEventListener('app_update', (ev) => {
+          try {
+            const d = JSON.parse(ev.data);
+            if (d && d.status) applyAppUpdateState(d, { toastOnReady: true });
+          } catch (e) {}
+        });
+
         es.addEventListener('connection', (ev) => {
           try {
             const d = JSON.parse(ev.data);
@@ -9713,25 +9720,67 @@
       }
 
       let lastReadyToastVersion = null;
+      let lastAvailToastVersion = null;
+
+      async function triggerAppUpdateInstall() {
+        const desktopUpd = window.jblDesktop?.updater;
+        const u = state.appUpdate || {};
+        if (desktopUpd) {
+          if (u.status === 'ready') {
+            await desktopUpd.restartNow();
+            return;
+          }
+          if (u.status === 'available' && u.canSelfUpdate) {
+            const st = await desktopUpd.installNow();
+            applyAppUpdateState(st, { toastOnReady: true });
+            return;
+          }
+        } else if (u.canSelfUpdate) {
+          applyAppUpdateState({ status: 'downloading', progress: 0, error: null }, { toastOnReady: false });
+          const d = await apiPost('/api/app-update/install', {});
+          if (d) applyAppUpdateState(d, { toastOnReady: true });
+          return;
+        }
+        if (u.releaseUrl) window.open(u.releaseUrl, '_blank', 'noopener');
+      }
+
       function applyAppUpdateState(nextState, { toastOnReady = true } = {}) {
         if (!nextState || typeof nextState !== 'object') return;
         const prevStatus = state.appUpdate?.status;
         state.appUpdate = Object.assign({}, state.appUpdate, nextState);
         renderAppUpdate();
+        const ver = state.appUpdate.availableVersion;
+        if (
+          toastOnReady &&
+          state.appUpdate.status === 'available' &&
+          prevStatus !== 'available' &&
+          ver &&
+          lastAvailToastVersion !== ver
+        ) {
+          lastAvailToastVersion = ver;
+          showToast(`Update v${ver} available`, {
+            type: 'info',
+            sub: state.appUpdate.canSelfUpdate ? 'Tap Install to download and update in-app' : 'New release on GitHub',
+            duration: 9000,
+            actionLabel: state.appUpdate.canSelfUpdate ? 'Install' : 'Open',
+            onAction: triggerAppUpdateInstall
+          });
+        }
         if (
           toastOnReady &&
           state.appUpdate.status === 'ready' &&
           prevStatus !== 'ready' &&
-          state.appUpdate.availableVersion &&
-          lastReadyToastVersion !== state.appUpdate.availableVersion
+          ver &&
+          lastReadyToastVersion !== ver
         ) {
-          lastReadyToastVersion = state.appUpdate.availableVersion;
-          showToast(`Update v${state.appUpdate.availableVersion} ready`, {
+          lastReadyToastVersion = ver;
+          const isDesktop = Boolean(window.jblDesktop?.updater);
+          showToast(`Update v${ver} ready`, {
             type: 'success',
-            sub: 'Applied on disk — restart app to launch new version',
+            sub: isDesktop ? 'Applied on disk — restart app to launch new version' : (state.appUpdate.error || 'APK downloaded — tap Install update'),
             duration: 9000,
-            actionLabel: 'Restart',
-            onAction: () => window.jblDesktop?.updater?.restartNow?.()
+            actionLabel: isDesktop ? 'Restart' : 'Install',
+            onAction: triggerAppUpdateInstall
           });
         }
       }
@@ -9760,16 +9809,22 @@
         checkBtn.disabled = u.status === 'checking' || u.status === 'downloading';
         checkBtn.textContent = u.status === 'checking' ? 'Checking…' : 'Check for updates';
 
+        const isDesktop = Boolean(window.jblDesktop?.updater);
         if (u.status === 'ready') {
-          txt.textContent = `Update v${u.availableVersion} downloaded & verified. Restart to switch now, or it applies next launch.`;
-          actBtn.textContent = 'Restart to update';
+          if (isDesktop) {
+            txt.textContent = `Update v${u.availableVersion} downloaded & verified. Restart to switch now, or it applies next launch.`;
+            actBtn.textContent = 'Restart to update';
+          } else {
+            txt.textContent = u.error || `Update v${u.availableVersion} downloaded. Tap Install update to apply.`;
+            actBtn.textContent = 'Install update';
+          }
           actBtn.hidden = false;
         } else if (u.status === 'downloading') {
           txt.textContent = `Downloading v${u.availableVersion || ''} (${Number(u.progress || 0)}%)…`;
           actBtn.hidden = true;
         } else if (u.status === 'available') {
           if (u.canSelfUpdate) {
-            txt.textContent = `Version v${u.availableVersion} is available on GitHub.`;
+            txt.textContent = `Version v${u.availableVersion} is available.`;
             actBtn.textContent = `Install v${u.availableVersion}`;
             actBtn.hidden = false;
           } else {
@@ -9785,8 +9840,8 @@
           actBtn.hidden = true;
         } else {
           txt.textContent = u.canSelfUpdate
-            ? 'Automatically checks & applies AppImage updates in the background.'
-            : (window.__jblAndroid ? 'Check GitHub Releases for new Android APK versions.' : 'Running local bridge — check GitHub Releases for new AppImage builds.');
+            ? (isDesktop ? 'Automatically checks & applies AppImage updates in the background.' : 'Automatically checks for updates on launch.')
+            : (window.__jblAndroid ? 'Automatically checks for updates on launch.' : 'Running local bridge — check GitHub Releases for new AppImage builds.');
           actBtn.hidden = true;
         }
       }
@@ -9797,14 +9852,14 @@
           desktopUpd.onStateChange((st) => applyAppUpdateState(st, { toastOnReady: true }));
           try {
             const st = await desktopUpd.getState();
-            applyAppUpdateState(st, { toastOnReady: false });
+            applyAppUpdateState(st, { toastOnReady: st?.status === 'available' || st?.status === 'ready' });
           } catch (_) {}
           return;
         }
         try {
           const res = await fetch('/api/app-update');
           const d = await res.json();
-          if (res.ok && d) applyAppUpdateState(d, { toastOnReady: false });
+          if (res.ok && d) applyAppUpdateState(d, { toastOnReady: d.status === 'available' || d.status === 'ready' });
         } catch (_) {}
       }
 
@@ -11948,6 +12003,10 @@
             const st = await desktopUpd.checkNow();
             applyAppUpdateState(st, { toastOnReady: false });
             if (st.status === 'up-to-date') showToast(`Up to date (v${st.currentVersion})`);
+            else if (st.status === 'available') showToast(`Update v${st.availableVersion} available`, {
+              actionLabel: st.canSelfUpdate ? 'Install' : 'Open',
+              onAction: triggerAppUpdateInstall
+            });
             else if (st.status === 'ready') showToast(`Update v${st.availableVersion} ready — restart to apply`);
             else if (st.status === 'error') showToast(st.error || 'Update check failed', { type: 'error' });
             return;
@@ -11957,25 +12016,20 @@
           if (d) {
             applyAppUpdateState(d, { toastOnReady: false });
             if (d.status === 'up-to-date') showToast(`Up to date (v${d.currentVersion})`);
-            else if (d.status === 'available') showToast(`Update v${d.availableVersion} available`);
+            else if (d.status === 'available') showToast(`Update v${d.availableVersion} available`, {
+              actionLabel: d.canSelfUpdate ? 'Install' : 'Open',
+              onAction: triggerAppUpdateInstall
+            });
+            else if (d.status === 'ready') showToast(`Update v${d.availableVersion} ready`, {
+              actionLabel: 'Install',
+              onAction: triggerAppUpdateInstall
+            });
+            else if (d.status === 'error') showToast(d.error || 'Update check failed', { type: 'error' });
           } else {
             applyAppUpdateState({ status: 'error', error: 'Update check failed' }, { toastOnReady: false });
           }
         });
-        $('btn-upd-action')?.addEventListener('click', async () => {
-          const desktopUpd = window.jblDesktop?.updater;
-          const u = state.appUpdate || {};
-          if (u.status === 'ready' && desktopUpd) {
-            await desktopUpd.restartNow();
-            return;
-          }
-          if (u.status === 'available' && u.canSelfUpdate && desktopUpd) {
-            const st = await desktopUpd.installNow();
-            applyAppUpdateState(st, { toastOnReady: true });
-            return;
-          }
-          if (u.releaseUrl) window.open(u.releaseUrl, '_blank', 'noopener');
-        });
+        $('btn-upd-action')?.addEventListener('click', triggerAppUpdateInstall);
 
         // Backup Export / Import
         $('btn-export-backup').addEventListener('click', () => {
