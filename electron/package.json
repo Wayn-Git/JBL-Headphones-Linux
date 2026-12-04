@@ -1,6 +1,6 @@
 {
   "name": "jbl-tune-770nc-control-center",
-  "version": "1.1.2",
+  "version": "1.1.7",
   "description": "JBL Tune 770NC Linux Control Center Desktop App",
   "main": "main.js",
   "license": "MIT"

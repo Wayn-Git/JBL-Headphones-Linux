@@ -60,6 +60,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "startup_scene": None,
     "active_scene": None,
     "auto_pause_talkthru": True,
+    "keep_awake_connected": True,
     "volume_guard_enabled": True,
     "volume_guard_threshold": 75,
     "volume_guard_minutes": 60,
@@ -145,6 +146,24 @@ BUILTIN_SCENES: dict[str, dict[str, Any]] = {
 }
 
 _LOCATOR_WAV_CACHE: bytes | None = None
+_KEEPALIVE_WAV_CACHE: bytes | None = None
+
+
+def _get_keepalive_wav_bytes() -> bytes:
+    """Synthesize a 0.6s stereo 48kHz zero-PCM WAV used to prevent idle A2DP auto power-off."""
+    global _KEEPALIVE_WAV_CACHE
+    if _KEEPALIVE_WAV_CACHE is not None:
+        return _KEEPALIVE_WAV_CACHE
+    sr = 48000
+    frames = int(sr * 0.6)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(b"\x00" * (frames * 4))
+    _KEEPALIVE_WAV_CACHE = buf.getvalue()
+    return _KEEPALIVE_WAV_CACHE
 
 
 def _get_locator_wav_bytes() -> bytes:
@@ -1070,11 +1089,15 @@ class HeadsetBridge:
         self._stop_evt = threading.Event()
         self._wake_evt = threading.Event()
         self._vg_wake_evt = threading.Event()
+        self._keep_awake_wake_evt = threading.Event()
         self._finder_stop_evt = threading.Event()
         self._keeper_thread: threading.Thread | None = None
         self._dbus_thread: threading.Thread | None = None
         self._dbus_proc: subprocess.Popen[str] | None = None
         self._vg_thread: threading.Thread | None = None
+        self._keep_awake_thread: threading.Thread | None = None
+        self._keep_awake_proc: subprocess.Popen[str] | None = None
+        self._last_keep_awake_at = 0.0
         self._finder_thread: threading.Thread | None = None
         self._finder_proc: subprocess.Popen[str] | None = None
         self._sock: socket.socket | None = None
@@ -1335,6 +1358,8 @@ class HeadsetBridge:
             cfg["active_scene"] = patch["active_scene"]
         if "auto_pause_talkthru" in patch:
             cfg["auto_pause_talkthru"] = bool(patch["auto_pause_talkthru"])
+        if "keep_awake_connected" in patch:
+            cfg["keep_awake_connected"] = bool(patch["keep_awake_connected"])
         if "volume_guard_enabled" in patch:
             cfg["volume_guard_enabled"] = bool(patch["volume_guard_enabled"])
         if "volume_guard_threshold" in patch:
@@ -1359,6 +1384,7 @@ class HeadsetBridge:
             cfg["multipoint_devices"] = cleaned_devs
         self.config = save_config(cfg)
         self._vg_wake_evt.set()
+        self._keep_awake_wake_evt.set()
         self._emit_event("volume_guard", {"volume_guard": self.get_volume_guard_state()})
         return self.get_config()
 
@@ -1914,6 +1940,7 @@ class HeadsetBridge:
             snap["find_ping"] = ping
             snap["volume_guard"] = vg
             snap["bluez_watchdog"] = False
+            snap["keep_awake_connected"] = bool(self.config.get("keep_awake_connected", True))
             snap["active_audio_host"] = host_info
             return {"event": "snapshot", **snap}
         with self._state_lock:
@@ -1922,6 +1949,7 @@ class HeadsetBridge:
         snap["find_ping"] = ping
         snap["volume_guard"] = vg
         snap["bluez_watchdog"] = self._dbus_watchdog_active
+        snap["keep_awake_connected"] = bool(self.config.get("keep_awake_connected", True))
         snap["active_audio_host"] = host_info
         snap.setdefault("demo", False)
         snap.setdefault("connected", self._dev is not None)
@@ -1946,21 +1974,25 @@ class HeadsetBridge:
         if self._dbus_thread is None or not self._dbus_thread.is_alive():
             self._dbus_thread = threading.Thread(target=self._dbus_watchdog_loop, name="bluez-dbus-watch", daemon=True)
             self._dbus_thread.start()
+        if self._keep_awake_thread is None or not self._keep_awake_thread.is_alive():
+            self._keep_awake_thread = threading.Thread(target=self._keep_awake_loop, name="a2dp-keep-awake", daemon=True)
+            self._keep_awake_thread.start()
 
     def stop(self) -> None:
-        """Cleanly stop RFCOMM, BlueZ D-Bus monitor, find ping, volume guard, and SSE clients."""
+        """Cleanly stop RFCOMM, BlueZ D-Bus monitor, find ping, volume guard, keep-awake, and SSE clients."""
         self._stop_evt.set()
         self._wake_evt.set()
         self._vg_wake_evt.set()
+        self._keep_awake_wake_evt.set()
         with self._sleep_lock:
             self._sleep_deadline = None
             self._sleep_gen += 1
-        dproc = self._dbus_proc
-        if dproc is not None:
-            try:
-                dproc.terminate()
-            except OSError:
-                pass
+        for proc in (self._dbus_proc, self._keep_awake_proc):
+            if proc is not None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
         self.stop_find_ping()
         self._drop_connection()
         self.audio.stop()
@@ -1971,7 +2003,7 @@ class HeadsetBridge:
                 q.put_nowait(None)
             except queue.Full:
                 pass
-        for th in (self._keeper_thread, self._dbus_thread, self._vg_thread):
+        for th in (self._keeper_thread, self._dbus_thread, self._vg_thread, self._keep_awake_thread):
             if th is not None and th.is_alive() and th is not threading.current_thread():
                 th.join(timeout=1.5)
 
@@ -2041,6 +2073,76 @@ class HeadsetBridge:
                     va["level"] = ev["level"]
                 self._live_state["voiceaware"] = va
             self._emit_event("voiceaware", {"voiceaware": va})
+
+    def _keep_awake_interval_seconds(self) -> float:
+        with self._state_lock:
+            ao = dict(self._live_state.get("auto_off") or {})
+        if ao.get("enabled") and int(ao.get("seconds") or 0) > 0:
+            return max(18.0, min(45.0, float(ao["seconds"]) * 0.45))
+        return 45.0
+
+    def _keep_awake_loop(self) -> None:
+        """Send brief silent A2DP pulses when connected and idle so Auto Power Off does not fire."""
+        wav_path: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile("wb", suffix=".wav", delete=False) as tf:
+                tf.write(_get_keepalive_wav_bytes())
+                wav_path = tf.name
+        except OSError:
+            wav_path = None
+
+        try:
+            while not self._stop_evt.is_set():
+                if not self.config.get("keep_awake_connected", True) or self._manual_handoff_phone:
+                    self._keep_awake_wake_evt.wait(5.0)
+                    self._keep_awake_wake_evt.clear()
+                    continue
+                with self._conn_lock:
+                    connected = self._dev is not None and self._transport is not None and not self._transport._closed
+                with self._finder_lock:
+                    pinging = bool(self._finder_state.get("active"))
+                if not connected or pinging:
+                    self._keep_awake_wake_evt.wait(5.0)
+                    self._keep_awake_wake_evt.clear()
+                    continue
+
+                interval = self._keep_awake_interval_seconds()
+                elapsed = time.monotonic() - self._last_keep_awake_at
+                if elapsed < interval:
+                    self._keep_awake_wake_evt.wait(min(5.0, interval - elapsed))
+                    self._keep_awake_wake_evt.clear()
+                    continue
+
+                player = _find_bin("pw-play") or _find_bin("paplay")
+                sink_info = _inspect_bt_sink(self.address)
+                sink = sink_info.get("sink")
+                if sink_info.get("state") == "RUNNING":
+                    self._last_keep_awake_at = time.monotonic()
+                    continue
+                if player and wav_path and sink and not any(tok in sink.lower() for tok in ("headset", "hfp", "hsp")):
+                    cmd = [player, "--target" if os.path.basename(player) == "pw-play" else f"--device={sink}"]
+                    if os.path.basename(player) == "pw-play":
+                        cmd.append(sink)
+                    cmd.append(wav_path)
+                    try:
+                        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+                        self._keep_awake_proc = proc
+                        proc.wait(timeout=3.0)
+                    except (OSError, subprocess.TimeoutExpired):
+                        if self._keep_awake_proc is not None:
+                            try:
+                                self._keep_awake_proc.kill()
+                            except OSError:
+                                pass
+                    finally:
+                        self._keep_awake_proc = None
+                self._last_keep_awake_at = time.monotonic()
+        finally:
+            if wav_path:
+                try:
+                    os.unlink(wav_path)
+                except OSError:
+                    pass
 
     def _keeper_loop(self) -> None:
         backoff = 2.0
@@ -2194,6 +2296,7 @@ class HeadsetBridge:
             st["find_ping"] = self.get_find_ping_state()
             st["volume_guard"] = self.get_volume_guard_state()
             st["bluez_watchdog"] = False
+            st["keep_awake_connected"] = bool(self.config.get("keep_awake_connected", True))
             st["active_audio_host"] = self._current_host_summary()
             return st
 
@@ -2271,6 +2374,7 @@ class HeadsetBridge:
                 "find_ping": self.get_find_ping_state(),
                 "volume_guard": self.get_volume_guard_state(),
                 "bluez_watchdog": self._dbus_watchdog_active,
+                "keep_awake_connected": bool(self.config.get("keep_awake_connected", True)),
                 "color_id": col["color_id"] if col else None,
                 "serial": sn["serial"] if sn else None,
                 "hw_version": sn.get("hw_version") if sn else None,

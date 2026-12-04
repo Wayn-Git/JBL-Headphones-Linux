@@ -214,6 +214,15 @@ class JblRaceClient(
         return mac == null || connectedMac.equals(mac, ignoreCase = true)
     }
 
+    private fun checkAclConnected(dev: BluetoothDevice): Boolean? {
+        return try {
+            val m = BluetoothDevice::class.java.getMethod("isConnected")
+            m.invoke(dev) as? Boolean
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun findJblAddress(preferred: String? = null): String? {
         val bt = adapter ?: return null
@@ -232,6 +241,16 @@ class JblRaceClient(
                 name.contains("770NC", ignoreCase = true) ||
                 name.contains("JBL", ignoreCase = true)
         }
+        if (!preferred.isNullOrBlank()) {
+            val match = bonded.firstOrNull { it.address.equals(preferred, ignoreCase = true) }
+            if (match != null && checkAclConnected(match) == true) return match.address
+        }
+        val connected770 = jblBonded.firstOrNull {
+            safeName(it).contains("770", ignoreCase = true) && checkAclConnected(it) == true
+        }
+        if (connected770 != null) return connected770.address
+        val connectedJbl = jblBonded.firstOrNull { checkAclConnected(it) == true }
+        if (connectedJbl != null) return connectedJbl.address
         if (!preferred.isNullOrBlank()) {
             val match = bonded.firstOrNull { it.address.equals(preferred, ignoreCase = true) }
             if (match != null) return match.address
@@ -258,11 +277,15 @@ class JblRaceClient(
                 throw BluetoothBridgeException("not_found", "Invalid Bluetooth MAC address: $mac")
             }
             val devName = try { dev.name } catch (_: SecurityException) { null } ?: "JBL Tune 770NC"
-            val aclConnected = try {
-                val m = android.bluetooth.BluetoothDevice::class.java.getMethod("isConnected")
-                (m.invoke(dev) as? Boolean) == true
-            } catch (_: Exception) {
-                false
+            val aclState = checkAclConnected(dev)
+            val aclConnected = aclState == true
+            if (aclState == false) {
+                throw BluetoothBridgeException(
+                    "not_connected",
+                    "Turn on your headphones and connect via Bluetooth.",
+                    deviceMac = mac.uppercase(),
+                    deviceName = devName
+                )
             }
             try {
                 if (bt.isDiscovering) bt.cancelDiscovery()

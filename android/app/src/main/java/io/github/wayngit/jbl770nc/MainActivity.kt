@@ -18,16 +18,22 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -169,32 +175,60 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (BuildConfig.DEBUG) {
-            WebView.setWebContentsDebuggingEnabled(true)
+            try { WebView.setWebContentsDebuggingEnabled(true) } catch (_: Throwable) {}
         }
 
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#12100E"))
-            overScrollMode = WebView.OVER_SCROLL_NEVER
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            addJavascriptInterface(JsBridge(), "JblAndroidBridge")
-        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (::webView.isInitialized && webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(
-                webView,
-                FETCH_AND_SSE_SHIM,
-                setOf("https://appassets.androidplatform.net")
-            )
-        }
+        setContentView(rootContainer)
+        ViewCompat.requestApplyInsets(rootContainer)
+        registerBtReceiver()
+        initWebView()
+    }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun initWebView() {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
+
+        val created: WebView = try {
+            WebView(this).apply {
+                setBackgroundColor(Color.parseColor("#12100E"))
+                overScrollMode = WebView.OVER_SCROLL_NEVER
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                addJavascriptInterface(JsBridge(), "JblAndroidBridge")
+            }
+        } catch (err: Throwable) {
+            showNativeFallback("Android WebView could not start (${err.javaClass.simpleName}). Update Android System WebView and retry.")
+            return
+        }
+
+        webView = created
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            try {
+                WebViewCompat.addDocumentStartJavaScript(
+                    webView,
+                    FETCH_AND_SSE_SHIM,
+                    setOf("https://appassets.androidplatform.net")
+                )
+            } catch (_: Throwable) {}
+        }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -223,6 +257,26 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 pushSafeAreaVars()
             }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request.isForMainFrame) {
+                    showNativeFallback("Could not load UI (${error.description}).")
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (::rootContainer.isInitialized) {
+                    rootContainer.removeView(view)
+                }
+                try { view.destroy() } catch (_: Throwable) {}
+                mainHandler.post { initWebView() }
+                return true
+            }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
@@ -243,17 +297,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
-
+        rootContainer.removeAllViews()
         rootContainer.addView(
             webView,
             FrameLayout.LayoutParams(
@@ -261,10 +305,47 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
-        setContentView(rootContainer)
-        ViewCompat.requestApplyInsets(rootContainer)
-        registerBtReceiver()
         webView.loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
+    }
+
+    private fun showNativeFallback(message: String) {
+        if (!::rootContainer.isInitialized) return
+        rootContainer.removeAllViews()
+        rootContainer.setBackgroundColor(Color.parseColor("#12100E"))
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(64, 64, 64, 64)
+        }
+        val title = TextView(this).apply {
+            text = "Tune 770NC Control Center"
+            setTextColor(Color.parseColor("#FAF8F5"))
+            textSize = 20f
+            gravity = Gravity.CENTER
+        }
+        val body = TextView(this).apply {
+            text = message
+            setTextColor(Color.parseColor("#B8B2AA"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 36)
+        }
+        val retry = Button(this).apply {
+            text = "Retry"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#FF4F00"))
+            setOnClickListener { initWebView() }
+        }
+        box.addView(title)
+        box.addView(body)
+        box.addView(retry)
+        rootContainer.addView(
+            box,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun pushSafeAreaVars() {
@@ -348,7 +429,7 @@ class MainActivity : AppCompatActivity() {
             router.onPermissionsGranted()
             if (!hadBtPermissionAtLaunch && hasBluetoothPermission() && ::webView.isInitialized) {
                 hadBtPermissionAtLaunch = true
-                webView.reload()
+                webView.evaluateJavascript("window.__jblOnResume && window.__jblOnResume();", null)
             }
         }
     }

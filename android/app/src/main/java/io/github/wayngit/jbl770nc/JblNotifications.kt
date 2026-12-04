@@ -27,7 +27,7 @@ import java.net.URL
 object JblNotifications {
     private const val CH_STATUS = "jbl_status"
     private const val CH_ALERTS = "jbl_alerts"
-    private const val ID_STATUS = 7701
+    const val ID_STATUS = 7701
     private const val ID_LOW_BAT = 7702
     private const val ID_VOL_GUARD = 7703
 
@@ -59,16 +59,8 @@ object JblNotifications {
     }
 
     @SuppressLint("MissingPermission")
-    fun updateStatus(ctx: Context, battery: Int?, anc: String?) {
+    fun buildStatusNotification(ctx: Context): android.app.Notification {
         ensureChannels(ctx)
-        if (battery != null) lastBattery = battery
-        if (anc != null) {
-            lastAnc = anc
-            ctx.getSharedPreferences("jbl770nc_prefs", Context.MODE_PRIVATE)
-                .edit().putString("last_anc", anc).apply()
-            requestTileRefresh(ctx)
-        }
-
         val openIntent = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -97,7 +89,7 @@ object JblNotifications {
             else -> "ANC Off"
         }
 
-        val notif = NotificationCompat.Builder(ctx, CH_STATUS)
+        return NotificationCompat.Builder(ctx, CH_STATUS)
             .setSmallIcon(R.drawable.ic_stat_jbl)
             .setColor(0xFFFF4D00.toInt())
             .setContentTitle("JBL Tune 770NC · $batText")
@@ -110,6 +102,20 @@ object JblNotifications {
             .addAction(ancAction(3, "TalkThru", "talkthru"))
             .addAction(NotificationCompat.Action.Builder(0, "To PC", handoffPi).build())
             .build()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun updateStatus(ctx: Context, battery: Int?, anc: String?) {
+        ensureChannels(ctx)
+        if (battery != null) lastBattery = battery
+        if (anc != null) {
+            lastAnc = anc
+            ctx.getSharedPreferences("jbl770nc_prefs", Context.MODE_PRIVATE)
+                .edit().putString("last_anc", anc).apply()
+            requestTileRefresh(ctx)
+        }
+
+        val notif = buildStatusNotification(ctx)
 
         try {
             NotificationManagerCompat.from(ctx).notify(ID_STATUS, notif)
