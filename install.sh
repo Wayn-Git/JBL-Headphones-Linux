@@ -65,7 +65,27 @@ else
   mv -f "${INSTALL_PATH}.tmp.$$" "${INSTALL_PATH}"
 fi
 
-ln -sf "${INSTALL_PATH}" "${CLI_LINK}"
+USE_EXTRACT_RUN=0
+if ! "${INSTALL_PATH}" --appimage-version >/dev/null 2>&1; then
+  if APPIMAGE_EXTRACT_AND_RUN=1 "${INSTALL_PATH}" --appimage-version >/dev/null 2>&1; then
+    USE_EXTRACT_RUN=1
+    echo "Note: FUSE2 not available; configuring extract-and-run launcher."
+  fi
+fi
+
+rm -f "${CLI_LINK}"
+if [ "${USE_EXTRACT_RUN}" -eq 1 ]; then
+  cat > "${CLI_LINK}" <<EOF
+#!/usr/bin/env bash
+export APPIMAGE_EXTRACT_AND_RUN=1
+exec "${INSTALL_PATH}" "\$@"
+EOF
+  chmod +x "${CLI_LINK}"
+  DESKTOP_EXEC="env APPIMAGE_EXTRACT_AND_RUN=1 ${INSTALL_PATH} %U"
+else
+  ln -sf "${INSTALL_PATH}" "${CLI_LINK}"
+  DESKTOP_EXEC="${INSTALL_PATH} %U"
+fi
 
 echo "==> Installing icons and desktop entry"
 curl -fsSL -o "${ICON_BASE}/512x512/apps/jbl-tune-770nc.png" "${RAW_BASE}/web/assets/app-icon.png"
@@ -76,7 +96,7 @@ cat > "${DESKTOP_FILE}" <<EOF
 [Desktop Entry]
 Name=JBL Tune 770NC Control Center
 Comment=Bluetooth Control Center, Equalizer, and Live Audio Visualizer for JBL Tune 770NC
-Exec=${INSTALL_PATH} %U
+Exec=${DESKTOP_EXEC}
 Icon=jbl-tune-770nc
 Type=Application
 Categories=AudioVideo;Audio;Settings;HardwareSettings;

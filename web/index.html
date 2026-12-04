@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="is-disconnected-view">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -119,6 +119,7 @@
       font-size: 15px;
       line-height: 1.45;
       color: var(--ink);
+      min-height: 100vh;
       min-height: 100dvh;
     }
 
@@ -221,6 +222,7 @@
       top: 0;
       left: 0;
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       z-index: 90;
       pointer-events: none;
@@ -352,6 +354,7 @@
 
     /* Shell & Header */
     .app-shell {
+      min-height: 100vh;
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
@@ -3439,6 +3442,7 @@
       inset: 0;
       z-index: 40;
       width: 100%;
+      min-height: 100vh;
       min-height: 100dvh;
       overflow-y: auto;
       border-radius: 0;
@@ -3663,6 +3667,7 @@
     .modal-panel {
       width: 440px;
       max-width: 100%;
+      max-height: 90vh;
       max-height: 90dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -3914,6 +3919,7 @@
       .mi { min-height: 46px; font-size: 15px; }
       .switcher-popover, .battery-popover {
         max-width: calc(100vw - 32px);
+        max-height: calc(100vh - 88px);
         max-height: calc(100dvh - 88px);
         overflow-y: auto;
       }
@@ -4395,6 +4401,7 @@
         width: auto !important;
         max-width: 480px !important;
         margin: 0 auto;
+        max-height: 76vh;
         max-height: 76dvh;
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -4489,6 +4496,7 @@
         min-width: 0 !important;
         max-width: 480px;
         margin: 0 auto;
+        max-height: 60vh;
         max-height: 60dvh;
         overflow-y: auto;
         overscroll-behavior: contain;
@@ -4532,6 +4540,7 @@
         width: 100%;
         border-radius: 24px;
         padding: 14px 18px calc(20px + var(--sab));
+        max-height: 86vh;
         max-height: 86dvh;
         transform: translate3d(0, 56px, 0) scale(0.97);
         transition: transform 250ms cubic-bezier(0.32, 0.72, 0, 1), opacity 190ms cubic-bezier(0.32, 0.72, 0, 1);
@@ -5442,6 +5451,18 @@
                     </button>
                   </div>
 
+                  <div id="cfg-row-keepawake" class="sys-row sys-row-sep sys-row-nowrap">
+                    <div style="min-width:0">
+                      <div class="sys-row-title">Keep awake while connected</div>
+                      <div class="sys-row-sub">Prevent idle auto power off when no audio plays</div>
+                    </div>
+                    <button id="cfg-sw-keepawake" class="pill-switch tap" type="button" role="switch" aria-checked="true" aria-label="Keep headphones awake while connected">
+                      <span class="pill-switch-thumb" aria-hidden="true"></span>
+                      <span class="pill-switch-off">Off</span>
+                      <span class="pill-switch-on"><span class="pill-switch-led"></span>On</span>
+                    </button>
+                  </div>
+
                   <div class="sys-row sys-row-sep sys-row-nowrap">
                     <div style="min-width:0">
                       <div class="sys-row-title">Startup scene</div>
@@ -6013,6 +6034,117 @@
   </div>
 
   <script>
+    if (window.JblAndroidBridge && !window.__jblBridgeInstalled) {
+      (function () {
+        window.__jblBridgeInstalled = true;
+        window.__jblAndroid = true;
+        document.documentElement.classList.add('is-android');
+        const pending = new Map();
+        let seq = 0;
+        window.__jblResolve = function (id, status, bodyText) {
+          const entry = pending.get(id);
+          if (!entry) return;
+          pending.delete(id);
+          entry.resolve(new Response(bodyText, {
+            status: status,
+            headers: { 'Content-Type': 'application/json; charset=utf-8' }
+          }));
+        };
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+          const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (url.startsWith('/api/')) {
+            const id = 'r' + (++seq);
+            const method = (init && init.method)
+              ? String(init.method).toUpperCase()
+              : (input && typeof input === 'object' && input.method ? String(input.method).toUpperCase() : 'GET');
+            const body = (init && typeof init.body === 'string') ? init.body : '';
+            return new Promise((resolve) => {
+              pending.set(id, { resolve });
+              window.JblAndroidBridge.request(id, method, url, body);
+            });
+          }
+          return origFetch(input, init);
+        };
+        const eventSources = new Set();
+        const audioSources = new Set();
+        window.__jblPushEvent = function (eventName, jsonText) {
+          for (const es of eventSources) {
+            try {
+              const ev = new MessageEvent(eventName, { data: jsonText });
+              if (eventName === 'message' && typeof es.onmessage === 'function') es.onmessage(ev);
+              es._dispatch(eventName, ev);
+            } catch (_) {}
+          }
+        };
+        window.__jblPushAudio = function (jsonText) {
+          for (const es of audioSources) {
+            try {
+              const ev = new MessageEvent('message', { data: jsonText });
+              if (typeof es.onmessage === 'function') es.onmessage(ev);
+              es._dispatch('message', ev);
+            } catch (_) {}
+          }
+        };
+        const OrigEventSource = window.EventSource;
+        window.EventSource = function (url) {
+          if (typeof url === 'string' && url.startsWith('/api/')) {
+            const map = new Map();
+            const isAudio = url === '/api/audio-stream';
+            const isEvents = url === '/api/events';
+            const fake = {
+              url,
+              readyState: 1,
+              onmessage: null,
+              onerror: null,
+              onopen: null,
+              addEventListener(t, fn) {
+                if (!map.has(t)) map.set(t, new Set());
+                map.get(t).add(fn);
+              },
+              removeEventListener(t, fn) {
+                map.get(t) && map.get(t).delete(fn);
+              },
+              _dispatch(t, ev) {
+                const s = map.get(t);
+                if (s) s.forEach((fn) => { try { fn(ev); } catch (_) {} });
+              },
+              close() {
+                fake.readyState = 2;
+                if (isEvents) {
+                  eventSources.delete(fake);
+                  if (eventSources.size === 0) window.JblAndroidBridge.unsubscribeEvents();
+                } else if (isAudio) {
+                  audioSources.delete(fake);
+                  if (audioSources.size === 0) window.JblAndroidBridge.unsubscribeAudioStream();
+                }
+              }
+            };
+            if (isEvents) {
+              eventSources.add(fake);
+              setTimeout(() => {
+                if (fake.readyState !== 2) {
+                  if (typeof fake.onopen === 'function') fake.onopen(new Event('open'));
+                  fake._dispatch('open', new Event('open'));
+                  window.JblAndroidBridge.subscribeEvents();
+                }
+              }, 0);
+            } else if (isAudio) {
+              audioSources.add(fake);
+              setTimeout(() => {
+                if (fake.readyState !== 2) {
+                  if (typeof fake.onopen === 'function') fake.onopen(new Event('open'));
+                  fake._dispatch('open', new Event('open'));
+                  window.JblAndroidBridge.subscribeAudioStream();
+                }
+              }, 0);
+            }
+            return fake;
+          }
+          return new OrigEventSource(url);
+        };
+      })();
+    }
     (function () {
       if (window.jblDesktop?.isElectron) {
         document.documentElement.classList.add('is-electron');
@@ -6156,6 +6288,7 @@
           bluez_dbus_watchdog: true,
           startup_scene: null,
           auto_pause_talkthru: true,
+          keep_awake_connected: true,
           volume_guard_enabled: true,
           volume_guard_threshold: 75,
           volume_guard_minutes: 60
@@ -7011,6 +7144,41 @@
 
       let splashSettleAnim = null;
 
+      function safeAnimate(el, keyframes, options) {
+        if (!el || typeof el.animate !== 'function') return null;
+        try {
+          return el.animate(keyframes, options);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function safeAnimFinished(anim, fallbackMs = 400) {
+        if (anim && anim.finished && typeof anim.finished.then === 'function') {
+          return Promise.race([
+            anim.finished.catch(() => {}),
+            new Promise((r) => setTimeout(r, fallbackMs + 250))
+          ]);
+        }
+        return new Promise((r) => setTimeout(r, fallbackMs));
+      }
+
+      function forceRevealUI() {
+        if (state.conn === 'booting') {
+          transitionConnection('searching');
+        }
+        state.splashVisible = false;
+        state.openingRevealPending = false;
+        state.openingActive = false;
+        $('main-content')?.classList.remove('stage-await');
+        $('nav-dock')?.classList.remove('dock-hidden');
+        $('header-actions')?.classList.remove('actions-hidden');
+        $('nav-logo-btn')?.classList.remove('dock-await');
+        if ($('splash-curtain')) $('splash-curtain').hidden = true;
+        if ($('splash-logo')) $('splash-logo').hidden = true;
+        document.documentElement.classList.add('vt-ready');
+      }
+
       async function playOpeningReveal() {
         if (!state.splashVisible) return;
         state.splashVisible = false;
@@ -7024,25 +7192,17 @@
 
         positionNavIndicator(true);
 
-        if (reducedMotion()) {
+        if (reducedMotion() || !curtain || !logo || typeof logo.animate !== 'function') {
           if (splashSettleAnim) { try { splashSettleAnim.cancel(); } catch {} }
-          state.openingRevealPending = false;
-          $('main-content').classList.remove('stage-await');
-          dock.classList.remove('dock-hidden');
-          actions.classList.remove('actions-hidden');
-          navLogo.classList.remove('dock-await');
-          curtain.hidden = true;
-          logo.hidden = true;
-          state.openingActive = false;
+          forceRevealUI();
           const activeSection = document.querySelector('#main-content > section:not([hidden])');
           if (activeSection) replayStagger(activeSection);
-          document.documentElement.classList.add('vt-ready');
           return;
         }
 
         if (splashSettleAnim) {
-          try { await splashSettleAnim.finished; } catch {}
-          splashSettleAnim.cancel();
+          await safeAnimFinished(splashSettleAnim, 380);
+          try { splashSettleAnim.cancel(); } catch {}
           splashSettleAnim = null;
         }
 
@@ -7072,11 +7232,12 @@
           dock.classList.remove('dock-hidden');
           actions.classList.remove('actions-hidden');
           positionNavIndicator(true);
-          const curFade = curtain.animate(
+          const curFade = safeAnimate(
+            curtain,
             [{ opacity: 1 }, { opacity: 0 }],
             { duration: 360, easing: 'cubic-bezier(0.33, 0, 0.2, 1)', fill: 'forwards' }
           );
-          curFade.finished.then(() => { curtain.hidden = true; }).catch(() => { curtain.hidden = true; });
+          safeAnimFinished(curFade, 360).then(() => { curtain.hidden = true; });
         } else {
           const pxToVb = 1000 / Math.max(window.innerWidth, window.innerHeight, 1);
           const maxHoleVb = Math.hypot(window.innerWidth, window.innerHeight) * 1.18 * pxToVb;
@@ -7106,7 +7267,7 @@
         const ascentDelay = isAndroid ? 0 : 120;
         const flightDur = isAndroid ? 580 : 720;
         let flight;
-        if (toRect && toRect.width > 0) {
+        if (toRect && toRect.width > 0 && fromRect.width > 0) {
           const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
           const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
           const scale = toRect.width / fromRect.width;
@@ -7119,14 +7280,14 @@
                 { transform: 'translate3d(0px, 0px, 0) scale(1)', boxShadow: '0 24px 54px rgba(0, 0, 0, 0.42)' },
                 { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, boxShadow: '0 0 0 rgba(0, 0, 0, 0)' }
               ];
-          flight = logo.animate(kf, {
+          flight = safeAnimate(logo, kf, {
             duration: flightDur,
             delay: ascentDelay,
             easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
             fill: 'forwards'
           });
         } else {
-          flight = logo.animate([
+          flight = safeAnimate(logo, [
             { opacity: 1, transform: 'translate3d(0px, 0px, 0) scale(1)' },
             { opacity: 0, transform: 'translate3d(0px, -16px, 0) scale(0.72)' }
           ], {
@@ -7137,7 +7298,8 @@
           });
         }
 
-        orangeWipe.animate(
+        safeAnimate(
+          orangeWipe,
           isAndroid
             ? [{ opacity: 0 }, { opacity: 1 }]
             : [{ clipPath: 'circle(0% at 50% 68%)' }, { clipPath: 'circle(145% at 50% 68%)' }],
@@ -7164,13 +7326,10 @@
           }, ascentDelay + 120);
         }
 
-        try { await flight.finished; } catch (e) {}
+        await safeAnimFinished(flight, flightDur + ascentDelay);
         requestAnimationFrame(() => {
-          navLogo.classList.remove('dock-await');
-          logo.hidden = true;
+          forceRevealUI();
           positionNavIndicator(true);
-          state.openingActive = false;
-          document.documentElement.classList.add('vt-ready');
         });
       }
 
@@ -8606,9 +8765,10 @@
           state.displayedApo = 0;
           $('apo-small').textContent = 'stays on';
         } else {
+          const awakeTag = (state.config.keep_awake_connected ?? true) ? ' · awake' : '';
           $('apo-small').textContent = effectiveApo > 120
-            ? `min · ${(effectiveApo / 60).toFixed(effectiveApo % 60 ? 1 : 0)}h`
-            : 'minutes';
+            ? `min · ${(effectiveApo / 60).toFixed(effectiveApo % 60 ? 1 : 0)}h${awakeTag}`
+            : `minutes${awakeTag}`;
           const prevApo = state.displayedApo;
           state.displayedApo = effectiveApo;
           if (apoDialCounter) {
@@ -9454,6 +9614,8 @@
         $('cfg-sw-reapply').setAttribute('aria-checked', String(Boolean(state.config.reapply_scene_on_reconnect)));
         const swWd = $('cfg-sw-watchdog');
         if (swWd) swWd.setAttribute('aria-checked', String(Boolean(state.config.bluez_dbus_watchdog ?? true)));
+        const swKa = $('cfg-sw-keepawake');
+        if (swKa) swKa.setAttribute('aria-checked', String(Boolean(state.config.keep_awake_connected ?? true)));
         const ssSel = $('cfg-startup-scene');
         if (ssSel) {
           const curVal = state.config.startup_scene || '';
@@ -11720,6 +11882,10 @@
         $('cfg-sw-watchdog').addEventListener('click', () => {
           saveConfig({ bluez_dbus_watchdog: !(state.config.bluez_dbus_watchdog ?? true) }, 'Power-on detection updated');
         });
+        $('cfg-sw-keepawake')?.addEventListener('click', async () => {
+          const ok = await saveConfig({ keep_awake_connected: !(state.config.keep_awake_connected ?? true) }, 'Keep-awake setting updated');
+          if (ok) renderControls();
+        });
         $('cfg-startup-scene').addEventListener('change', (e) => {
           const val = e.target.value || null;
           saveConfig({ startup_scene: val }, val ? 'Startup scene set' : 'Startup scene cleared');
@@ -12088,7 +12254,8 @@
         window.scrollTo(0, 0);
         const logo = $('splash-logo');
         if (state.splashVisible && !reducedMotion() && logo) {
-          splashSettleAnim = logo.animate(
+          splashSettleAnim = safeAnimate(
+            logo,
             [
               { opacity: 0, transform: 'translate3d(0, 8px, 0) scale(0.82)' },
               { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
@@ -12111,6 +12278,9 @@
         });
 
         await Promise.all([minHold, Promise.race([cfgTask, maxWait])]);
+        if (state.conn === 'booting') {
+          transitionConnection('searching');
+        }
         await playOpeningReveal();
         await cfgTask;
       }
@@ -12156,15 +12326,27 @@
         syncFromHeadset({ silent: true });
       };
 
-      initStaticDOM();
-      initWindowChrome();
-      enhanceSelects();
-      initTooltips();
-      initAcousticCanvas();
-      initAppUpdater();
-      connectEventStream();
-      bindEvents();
-      bootSequence();
+      for (const initFn of [
+        initStaticDOM,
+        initWindowChrome,
+        enhanceSelects,
+        initTooltips,
+        initAcousticCanvas,
+        initAppUpdater,
+        connectEventStream,
+        bindEvents
+      ]) {
+        try { initFn(); } catch (err) { console.error(err); }
+      }
+      setTimeout(() => {
+        if (state.splashVisible || state.openingRevealPending) {
+          forceRevealUI();
+        }
+      }, 3200);
+      bootSequence().catch((err) => {
+        console.error(err);
+        forceRevealUI();
+      });
     })();
   </script>
 </body>

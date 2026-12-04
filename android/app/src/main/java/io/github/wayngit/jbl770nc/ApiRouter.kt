@@ -139,9 +139,21 @@ class ApiRouter(
                 if (isBluetoothBondedAndConnected(mac) && !race.isConnected(mac)) {
                     race.ensureConnected(mac)
                 }
+                syncKeepAwakeState()
             } catch (_: Exception) {
             }
         }
+    }
+
+    private fun syncKeepAwakeState(connectedOverride: Boolean? = null) {
+        val cfg = readConfigObject()
+        val keepAwake = cfg.optBoolean("keep_awake_connected", true)
+        val connected = connectedOverride ?: (
+            JblKeepAwakeService.isAudioHeadsetConnected(context) || race.isConnected()
+        )
+        prefs.edit().putBoolean("manual_handoff_pc", manualHandoffPc).apply()
+        val shouldRun = keepAwake && connected && !manualHandoffPc && (appForeground || JblKeepAwakeService.isAudioHeadsetConnected(context))
+        JblKeepAwakeService.sync(context, shouldRun)
     }
 
 
@@ -168,6 +180,7 @@ class ApiRouter(
                 if (!appForeground) return@launch
                 race.ensureConnected(mac)
                 emitEvent("bluez_connected", JSONObject().put("address", mac))
+                syncKeepAwakeState(connectedOverride = true)
             } catch (_: Exception) {
             }
         }
@@ -189,6 +202,7 @@ class ApiRouter(
         audioStreamActive.set(false)
         audioStreamJob?.cancel()
         vgJob?.cancel()
+        JblKeepAwakeService.sync(context, false)
         race.release()
         scope.cancel()
     }
@@ -344,6 +358,7 @@ class ApiRouter(
             val mins = body.optInt("minutes", 30).coerceIn(1, 1080)
             race.setAutoOff(resolveAddress(), en, mins)
             synchronized(stateLock) { liveState["auto_off"] = mapOf("enabled" to en, "minutes" to mins, "seconds" to mins * 60) }
+            prefs.edit().putBoolean("auto_off_enabled", en).putInt("auto_off_seconds", mins * 60).apply()
             200 to JSONObject().put("ok", true).put(
                 "auto_off",
                 JSONObject().put("enabled", en).put("minutes", mins).put("seconds", mins * 60)
@@ -468,11 +483,13 @@ class ApiRouter(
             liveState["le_audio"] = le
             liveState["max_volume"] = mv
             liveState["auto_off"] = mapOf("enabled" to aoEn, "minutes" to aoMin, "seconds" to aoMin * 60)
+            prefs.edit().putBoolean("auto_off_enabled", aoEn).putInt("auto_off_seconds", aoMin * 60).apply()
             liveState["color_id"] = colId
             liveState["serial"] = serial
             liveState["hw_version"] = hwVer
         }
 
+        syncKeepAwakeState(connectedOverride = true)
         return JSONObject()
             .put("ok", true)
             .put("connected", true)
@@ -494,6 +511,7 @@ class ApiRouter(
             .put("find_ping", getFindPingState())
             .put("volume_guard", getVolumeGuardState())
             .put("bluez_watchdog", false)
+            .put("keep_awake_connected", readConfigObject().optBoolean("keep_awake_connected", true))
             .put("color_id", colId ?: JSONObject.NULL)
             .put("serial", serial ?: JSONObject.NULL)
             .put("hw_version", hwVer ?: JSONObject.NULL)
@@ -774,6 +792,7 @@ class ApiRouter(
             .put("startup_scene", JSONObject.NULL)
             .put("active_scene", JSONObject.NULL)
             .put("auto_pause_talkthru", true)
+            .put("keep_awake_connected", true)
             .put("volume_guard_enabled", true)
             .put("volume_guard_threshold", 75)
             .put("volume_guard_minutes", 60)
@@ -835,6 +854,7 @@ class ApiRouter(
             }
         }
         prefs.edit().putString("config_json", cfg.toString()).apply()
+        syncKeepAwakeState()
         emitEvent("volume_guard", JSONObject().put("volume_guard", getVolumeGuardState()))
         return getConfigResponse()
     }
@@ -1554,6 +1574,7 @@ class ApiRouter(
         pauseAndroidMedia()
         race.release()
         manualHandoffPc = true
+        syncKeepAwakeState()
         activeHostId = body.optString("host_id", "pc").ifBlank { "pc" }
         activeHostName = body.optString("name", "").ifBlank { pcBridgeUrl()?.let { "PC ($it)" } ?: "PC" }
         activeHostKind = body.optString("kind", "pc").ifBlank { "pc" }
@@ -1572,6 +1593,7 @@ class ApiRouter(
 
     private fun handoffToPhone(body: JSONObject): JSONObject {
         manualHandoffPc = false
+        syncKeepAwakeState()
         activeHostId = body.optString("host_id", "phone").ifBlank { "phone" }
         activeHostName = body.optString("name", localPhoneName()).ifBlank { localPhoneName() }
         activeHostKind = body.optString("kind", "phone").ifBlank { "phone" }
@@ -1720,6 +1742,7 @@ class ApiRouter(
 
     private fun handleTransportDisconnect(reason: String) {
         synchronized(stateLock) { liveState["connected"] = false }
+        syncKeepAwakeState(connectedOverride = false)
         emitEvent("connection", JSONObject().put("connected", false).put("error", reason))
     }
 
@@ -1735,6 +1758,7 @@ class ApiRouter(
         snap.put("find_ping", getFindPingState())
         snap.put("volume_guard", getVolumeGuardState())
         snap.put("bluez_watchdog", false)
+        snap.put("keep_awake_connected", readConfigObject().optBoolean("keep_awake_connected", true))
         snap.put("active_audio_host", currentHostSummary())
         snap.put("demo", false)
         if (!snap.has("connected")) snap.put("connected", race.isConnected())

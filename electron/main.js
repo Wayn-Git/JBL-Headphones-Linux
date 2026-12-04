@@ -12,11 +12,17 @@ if (typeof app.setDesktopName === 'function') {
   app.setDesktopName('jbl-tune-770nc.desktop');
 }
 
-// Smooth 60/120fps GPU compositing & native Wayland/X11 scaling
-app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('ignore-gpu-blocklist');
-app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations');
+// Native Wayland/X11 selection; avoid forcing risky GPU raster/blocklist overrides that cause white screens
+if (process.argv.includes('--disable-gpu') || process.env.JBL_DISABLE_GPU === '1' || process.env.JBL_GPU_FALLBACK === '1') {
+  app.disableHardwareAcceleration();
+  app.commandLine.appendSwitch('disable-gpu');
+} else {
+  app.commandLine.appendSwitch('ozone-platform-hint', process.env.ELECTRON_OZONE_PLATFORM_HINT || 'auto');
+  app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations');
+  if ((process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland') && process.env.JBL_FORCE_GPU_COMPOSITING !== '1') {
+    app.commandLine.appendSwitch('disable-gpu-compositing');
+  }
+}
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -30,6 +36,8 @@ let quitting = false;
 let appUpdater = null;
 let launchPassthrough = [];
 let launchDevtools = false;
+let currentAppUrl = null;
+let gpuFallbackAttempted = process.env.JBL_GPU_FALLBACK === '1';
 
 function parseArgs(argv) {
   const passthrough = [];
@@ -62,10 +70,12 @@ function findPython() {
     process.env.JBL_PYTHON,
     '/usr/bin/python3',
     '/usr/local/bin/python3',
+    '/bin/python3',
     'python3',
+    'python',
   ].filter(Boolean);
   for (const cand of candidates) {
-    if (cand === 'python3' || fs.existsSync(cand)) {
+    if (cand === 'python3' || cand === 'python' || fs.existsSync(cand)) {
       return cand;
     }
   }
@@ -118,7 +128,7 @@ function startBackend(backendDir, passthrough) {
         settled = true;
         reject(new Error(`Timed out waiting for local bridge.\n${stderrBuf || stdoutBuf}`));
       }
-    }, 10000);
+    }, 15000);
 
     proc.stdout.on('data', (chunk) => {
       const text = chunk.toString('utf8');
@@ -251,15 +261,14 @@ function createWindow(url, backendDir, devtools) {
     return { action: 'deny' };
   });
 
-  win.webContents.on('did-finish-load', () => {
-    win.webContents.setZoomFactor(1.1);
-    sendWinState();
-    if (appUpdater && !win.isDestroyed()) {
-      win.webContents.send('jbl-updater:state', appUpdater.getState());
-    }
-  });
+  currentAppUrl = url;
+  let shown = false;
+  let loadRetries = 0;
+  let crashRetries = 0;
 
-  win.once('ready-to-show', () => {
+  const showMainWindow = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
     win.webContents.setZoomFactor(1.1);
     win.maximize();
     win.show();
@@ -269,17 +278,93 @@ function createWindow(url, backendDir, devtools) {
     if (appUpdater && !launchPassthrough.includes('--demo') && process.env.JBL_DISABLE_AUTO_UPDATE !== '1') {
       appUpdater.start();
     }
+  };
+
+  const fallbackShowTimer = setTimeout(showMainWindow, 2500);
+  fallbackShowTimer.unref();
+
+  const renderFallbackError = (reason) => {
+    if (win.isDestroyed()) return;
+    const safeReason = String(reason || 'Could not load UI').replace(/[<>&"]/g, '');
+    const html = `<!doctype html><html><body style="margin:0;background:#12100E;color:#FAF8F5;font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;text-align:center"><div><h2 style="margin:0 0 8px">Tune 770NC Control Center</h2><p style="color:#B8B2AA;margin:0 0 18px">${safeReason}</p><button onclick="location.replace(${JSON.stringify(url)})" style="padding:10px 18px;border-radius:10px;border:0;background:#FF4F00;color:#fff;font-weight:600;cursor:pointer">Retry</button></div></body></html>`;
+    win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    showMainWindow();
+  };
+
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(1.1);
+    sendWinState();
+    if (appUpdater && !win.isDestroyed()) {
+      win.webContents.send('jbl-updater:state', appUpdater.getState());
+    }
+  });
+
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3 || quitting || win.isDestroyed()) return;
+    if (loadRetries < 3) {
+      loadRetries += 1;
+      setTimeout(() => {
+        if (!quitting && !win.isDestroyed()) {
+          win.loadURL(url);
+        }
+      }, 350);
+    } else {
+      renderFallbackError(`Load error (${errorCode}): ${errorDescription}`);
+    }
+  });
+
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (quitting || win.isDestroyed()) return;
+    console.error(`Renderer exited (${details.reason}, code=${details.exitCode})`);
+    if (crashRetries < 2) {
+      crashRetries += 1;
+      showMainWindow();
+      win.loadURL(url);
+    } else {
+      renderFallbackError(`Renderer stopped (${details.reason})`);
+    }
+  });
+
+  win.once('ready-to-show', () => {
+    clearTimeout(fallbackShowTimer);
+    showMainWindow();
   });
 
   win.on('closed', () => {
+    clearTimeout(fallbackShowTimer);
     mainWindow = null;
   });
 
   win.loadURL(url);
 }
 
+app.on('child-process-gone', async (_event, details) => {
+  if (quitting || details.type !== 'GPU' || details.reason === 'clean-exit' || gpuFallbackAttempted) {
+    return;
+  }
+  gpuFallbackAttempted = true;
+  console.error(`GPU process crashed (${details.reason}); retrying with software compositing.`);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const targetUrl = currentAppUrl;
+    const childEnv = { ...process.env, JBL_GPU_FALLBACK: '1' };
+    const execTarget = process.env.APPIMAGE || process.execPath;
+    const execArgs = process.env.APPIMAGE
+      ? [...launchPassthrough, ...(launchDevtools ? ['--devtools'] : []), '--disable-gpu']
+      : [...process.argv.slice(1), '--disable-gpu'];
+    quitting = true;
+    if (appUpdater) appUpdater.stop();
+    await stopBackend();
+    app.releaseSingleInstanceLock();
+    const child = spawn(execTarget, execArgs, { detached: true, stdio: 'ignore', env: childEnv });
+    child.unref();
+    app.exit(0);
+    void targetUrl;
+  }
+});
+
 app.on('second-instance', () => {
   if (mainWindow) {
+    if (!mainWindow.isVisible()) mainWindow.show();
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   }

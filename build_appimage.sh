@@ -130,10 +130,12 @@ set -euo pipefail
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 unset ELECTRON_RUN_AS_NODE
 export ELECTRON_DISABLE_SANDBOX=1
+export ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT:-auto}"
 export PATH="${PATH}:/opt/android-sdk/platform-tools:${HOME}/Android/Sdk/platform-tools"
 exec "${SELF_DIR}/usr/lib/electron/jbl-tune-770nc" \
   "${SELF_DIR}/usr/lib/electron/resources/app" \
   --no-sandbox \
+  --ozone-platform-hint="${ELECTRON_OZONE_PLATFORM_HINT}" \
   "$@"
 EOF
 chmod +x "${APPDIR}/AppRun"
