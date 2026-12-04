@@ -30,6 +30,7 @@ object JblNotifications {
     const val ID_STATUS = 7701
     private const val ID_LOW_BAT = 7702
     private const val ID_VOL_GUARD = 7703
+    private const val ID_APP_UPDATE = 7704
 
     const val ACTION_ANC = "io.github.wayngit.jbl770nc.ACTION_ANC"
     const val ACTION_HANDOFF_PC = "io.github.wayngit.jbl770nc.ACTION_HANDOFF_PC"
@@ -39,6 +40,7 @@ object JblNotifications {
     @Volatile private var lastAnc: String = "on"
     @Volatile private var alerted20 = false
     @Volatile private var alerted10 = false
+    @Volatile private var lastNotifiedUpdateVersion: String? = null
     @Volatile var onReleaseRequested: (() -> Unit)? = null
 
     fun currentAnc(): String = lastAnc
@@ -175,6 +177,30 @@ object JblNotifications {
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify(ID_VOL_GUARD, notif)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun sendAppUpdateAvailable(ctx: Context, version: String) {
+        if (lastNotifiedUpdateVersion == version) return
+        lastNotifiedUpdateVersion = version
+        ensureChannels(ctx)
+        val openIntent = PendingIntent.getActivity(
+            ctx, 12, Intent(ctx, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(ctx, CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_stat_jbl)
+            .setColor(0xFFFF4D00.toInt())
+            .setContentTitle("Tune 770NC update v$version available")
+            .setContentText("Tap to download and install the update inside the app.")
+            .setContentIntent(openIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify(ID_APP_UPDATE, notif)
         } catch (_: SecurityException) {
         }
     }

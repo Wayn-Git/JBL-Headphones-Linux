@@ -7,14 +7,17 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +28,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
@@ -102,9 +107,31 @@ class ApiRouter(
     private val audioStreamActive = AtomicBoolean(false)
     private var audioStreamJob: Job? = null
 
+    // App update state
+    private val updateLock = Any()
+    private var updateJob: Job? = null
+    private var updateState = JSONObject()
+        .put("ok", true)
+        .put("status", "idle")
+        .put("currentVersion", BuildConfig.VERSION_NAME)
+        .put("currentCommit", "")
+        .put("availableVersion", JSONObject.NULL)
+        .put("availableTag", JSONObject.NULL)
+        .put("releaseNotes", "")
+        .put("releaseUrl", "https://github.com/Wayn-Git/JBL-Headphones-Linux/releases")
+        .put("downloadUrl", JSONObject.NULL)
+        .put("checkedAt", JSONObject.NULL)
+        .put("error", JSONObject.NULL)
+        .put("progress", 0)
+        .put("canSelfUpdate", false)
+        .put("appliedOnDisk", false)
+        .put("runtime", "android")
+    @Volatile private var downloadedApkPath: String? = null
+
     init {
         JblNotifications.onReleaseRequested = { releaseRfcomm() }
         startVolumeGuardLoop()
+        startStartupUpdateCheck()
     }
 
     @SuppressLint("MissingPermission")
@@ -202,6 +229,7 @@ class ApiRouter(
         audioStreamActive.set(false)
         audioStreamJob?.cancel()
         vgJob?.cancel()
+        updateJob?.cancel()
         JblKeepAwakeService.sync(context, false)
         race.release()
         scope.cancel()
@@ -210,6 +238,11 @@ class ApiRouter(
     fun subscribeEvents() {
         scope.launch {
             emitEvent("snapshot", buildEventSnapshot())
+            val upd = getAppUpdateState()
+            val st = upd.optString("status", "idle")
+            if (st == "available" || st == "downloading" || st == "ready") {
+                emitEvent("app_update", upd)
+            }
         }
     }
 
@@ -380,7 +413,8 @@ class ApiRouter(
         "/api/volume-guard/test" -> 200 to triggerVolumeGuardTest().toString()
         "/api/scene" -> 200 to applyScene(body).toString()
         "/api/config" -> 200 to updateConfig(body).toString()
-        "/api/app-update/check" -> 200 to checkAppUpdate().toString()
+        "/api/app-update/check" -> 200 to checkAppUpdate(notifyIfAvailable = false).toString()
+        "/api/app-update/install" -> 200 to startInAppUpdate().toString()
         "/api/bluetooth/scan" -> 200 to getBluetoothDevices().toString()
         "/api/bluetooth/connect" -> {
             val rawAddr = if (body.has("address") && !body.isNull("address")) body.optString("address") else ""
@@ -1485,35 +1519,71 @@ class ApiRouter(
             .put("wave", wave)
     }
 
-    private fun getAppUpdateState(): JSONObject {
-        val cfg = readConfigObject()
-        return JSONObject()
-            .put("ok", true)
-            .put("status", "idle")
-            .put("currentVersion", BuildConfig.VERSION_NAME)
-            .put("currentCommit", "")
-            .put("availableVersion", JSONObject.NULL)
-            .put("availableTag", JSONObject.NULL)
-            .put("releaseNotes", "")
-            .put("releaseUrl", "https://github.com/Wayn-Git/JBL-Phone-App-REA/releases")
-            .put("checkedAt", JSONObject.NULL)
-            .put("error", JSONObject.NULL)
-            .put("autoUpdate", cfg.optBoolean("auto_update", true))
-            .put("canSelfUpdate", false)
-            .put("appliedOnDisk", false)
-            .put("runtime", "android")
+    private fun startStartupUpdateCheck() {
+        scope.launch {
+            delay(2200L)
+            if (readConfigObject().optBoolean("auto_update", true)) {
+                checkAppUpdate(notifyIfAvailable = true)
+            }
+        }
     }
 
-    private fun checkAppUpdate(): JSONObject {
-        val base = getAppUpdateState()
-        return try {
-            val conn = (URL("https://api.github.com/repos/Wayn-Git/JBL-Phone-App-REA/releases/latest").openConnection() as HttpURLConnection).apply {
+    private fun getAppUpdateState(): JSONObject {
+        val cfg = readConfigObject()
+        return synchronized(updateLock) {
+            JSONObject(updateState.toString())
+                .put("autoUpdate", cfg.optBoolean("auto_update", true))
+                .put("currentVersion", BuildConfig.VERSION_NAME)
+        }
+    }
+
+    private fun setAppUpdateState(patch: (JSONObject) -> Unit, emit: Boolean = true): JSONObject {
+        val snap = synchronized(updateLock) {
+            patch(updateState)
+            updateState.put("autoUpdate", readConfigObject().optBoolean("auto_update", true))
+            JSONObject(updateState.toString())
+        }
+        if (emit) emitEvent("app_update", snap)
+        return snap
+    }
+
+    private fun openFollowedHttp(urlStr: String, accept: String? = null, timeoutMs: Int = 8000): HttpURLConnection {
+        var cur = urlStr
+        for (hop in 0 until 8) {
+            val conn = (URL(cur).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 5000
-                setRequestProperty("Accept", "application/vnd.github+json")
+                instanceFollowRedirects = false
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                if (accept != null) setRequestProperty("Accept", accept)
                 setRequestProperty("User-Agent", "jbl-tune-770nc-android/${BuildConfig.VERSION_NAME}")
             }
+            val code = conn.responseCode
+            if (code in listOf(301, 302, 303, 307, 308)) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) throw RuntimeException("Redirect without Location")
+                cur = URL(URL(cur), loc).toString()
+                continue
+            }
+            return conn
+        }
+        throw RuntimeException("Too many redirects")
+    }
+
+    private fun checkAppUpdate(notifyIfAvailable: Boolean = false): JSONObject {
+        val activeStatus = synchronized(updateLock) { updateState.optString("status", "idle") }
+        if (activeStatus == "downloading") return getAppUpdateState()
+        setAppUpdateState({
+            it.put("ok", true).put("status", "checking").put("error", JSONObject.NULL)
+        }, emit = !notifyIfAvailable)
+
+        return try {
+            val conn = openFollowedHttp(
+                "https://api.github.com/repos/Wayn-Git/JBL-Headphones-Linux/releases/latest",
+                accept = "application/vnd.github+json",
+                timeoutMs = 7000
+            )
             val code = conn.responseCode
             val txt = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.readText().orEmpty()
             conn.disconnect()
@@ -1522,19 +1592,178 @@ class ApiRouter(
             val tag = rel.optString("tag_name", "")
             val ver = tag.removePrefix("v")
             val newer = ver.isNotBlank() && compareSemver(ver, BuildConfig.VERSION_NAME) > 0
-            base
-                .put("status", if (newer) "available" else "up-to-date")
-                .put("availableVersion", if (ver.isNotBlank()) ver else JSONObject.NULL)
-                .put("availableTag", if (tag.isNotBlank()) tag else JSONObject.NULL)
-                .put("releaseNotes", rel.optString("body", ""))
-                .put("releaseUrl", rel.optString("html_url", "https://github.com/Wayn-Git/JBL-Phone-App-REA/releases"))
-                .put("checkedAt", Instant.now().toString())
+            val assets = rel.optJSONArray("assets") ?: JSONArray()
+            var apkUrl: String? = null
+            for (i in 0 until assets.length()) {
+                val a = assets.optJSONObject(i) ?: continue
+                val name = a.optString("name", "")
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    apkUrl = a.optString("browser_download_url", "").ifBlank { null }
+                    break
+                }
+            }
+            val existingReady = downloadedApkPath?.let { p ->
+                val f = File(p)
+                f.isFile && f.name.contains("-$ver.") && isValidApkFile(f)
+            } == true
+            val nextStatus = when {
+                !newer -> "up-to-date"
+                existingReady -> "ready"
+                else -> "available"
+            }
+            val snap = setAppUpdateState({
+                it.put("ok", true)
+                    .put("status", nextStatus)
+                    .put("availableVersion", if (ver.isNotBlank()) ver else JSONObject.NULL)
+                    .put("availableTag", if (tag.isNotBlank()) tag else JSONObject.NULL)
+                    .put("releaseNotes", rel.optString("body", ""))
+                    .put("releaseUrl", rel.optString("html_url", "https://github.com/Wayn-Git/JBL-Headphones-Linux/releases"))
+                    .put("downloadUrl", apkUrl ?: JSONObject.NULL)
+                    .put("canSelfUpdate", apkUrl != null)
+                    .put("appliedOnDisk", existingReady)
+                    .put("progress", if (existingReady) 100 else 0)
+                    .put("checkedAt", Instant.now().toString())
+                    .put("error", JSONObject.NULL)
+            }, emit = true)
+            if (newer && notifyIfAvailable) {
+                JblNotifications.sendAppUpdateAvailable(context, ver)
+            }
+            snap
         } catch (e: Exception) {
-            base
-                .put("ok", false)
-                .put("status", "error")
-                .put("error", e.message ?: "Update check failed")
-                .put("checkedAt", Instant.now().toString())
+            setAppUpdateState({
+                it.put("ok", false)
+                    .put("status", "error")
+                    .put("error", e.message ?: "Update check failed")
+                    .put("checkedAt", Instant.now().toString())
+            }, emit = !notifyIfAvailable)
+        }
+    }
+
+    private fun isValidApkFile(file: File): Boolean {
+        if (!file.isFile || file.length() < 1024L) return false
+        return try {
+            file.inputStream().use { inp ->
+                val hdr = ByteArray(4)
+                inp.read(hdr) == 4 && hdr[0] == 0x50.toByte() && hdr[1] == 0x4B.toByte() && hdr[2] == 0x03.toByte() && hdr[3] == 0x04.toByte()
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun startInAppUpdate(): JSONObject {
+        val cur = getAppUpdateState()
+        val existing = downloadedApkPath?.let { File(it) }
+        if (cur.optString("status") == "ready" && existing != null && isValidApkFile(existing)) {
+            return launchApkInstaller(existing)
+        }
+        if (cur.optString("status") == "downloading") {
+            return cur
+        }
+        val ver = cur.optString("availableVersion", "").ifBlank { "latest" }
+        val dlUrl = cur.optString("downloadUrl", "").ifBlank { null }
+            ?: return setAppUpdateState({
+                it.put("ok", false).put("status", "error").put("error", "No APK download URL available.")
+            })
+
+        val initial = setAppUpdateState({
+            it.put("ok", true).put("status", "downloading").put("progress", 0).put("error", JSONObject.NULL)
+        })
+
+        updateJob?.cancel()
+        updateJob = scope.launch {
+            val updDir = File(context.cacheDir, "updates").apply { mkdirs() }
+            val safeVer = ver.replace(Regex("[^0-9A-Za-z._-]"), "_")
+            val tmpFile = File(updDir, "JBL-Tune-770NC-$safeVer.apk.part")
+            val finalFile = File(updDir, "JBL-Tune-770NC-$safeVer.apk")
+            try {
+                val conn = openFollowedHttp(dlUrl, timeoutMs = 20000)
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    conn.disconnect()
+                    throw RuntimeException("Download failed (HTTP $code)")
+                }
+                val total = conn.contentLengthLong
+                var downloaded = 0L
+                var lastPct = -1
+                conn.inputStream.use { inp ->
+                    FileOutputStream(tmpFile).use { out ->
+                        val buf = ByteArray(32768)
+                        while (isActive) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            downloaded += n
+                            val pct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 99) else 0
+                            if (pct >= lastPct + 4 || (lastPct < 0 && pct >= 0)) {
+                                lastPct = pct
+                                setAppUpdateState({ it.put("status", "downloading").put("progress", pct) })
+                            }
+                        }
+                    }
+                }
+                conn.disconnect()
+                if (!isValidApkFile(tmpFile)) {
+                    tmpFile.delete()
+                    throw RuntimeException("Downloaded file is not a valid APK.")
+                }
+                if (finalFile.exists()) finalFile.delete()
+                if (!tmpFile.renameTo(finalFile)) {
+                    tmpFile.copyTo(finalFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                downloadedApkPath = finalFile.absolutePath
+                setAppUpdateState({
+                    it.put("ok", true)
+                        .put("status", "ready")
+                        .put("progress", 100)
+                        .put("appliedOnDisk", true)
+                        .put("error", JSONObject.NULL)
+                })
+                launchApkInstaller(finalFile)
+            } catch (e: Exception) {
+                tmpFile.delete()
+                setAppUpdateState({
+                    it.put("ok", false)
+                        .put("status", "error")
+                        .put("progress", 0)
+                        .put("error", e.message ?: "APK download failed")
+                })
+            }
+        }
+        return initial
+    }
+
+    private fun launchApkInstaller(apkFile: File): JSONObject {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(permIntent)
+            } catch (_: Exception) {}
+            return setAppUpdateState({
+                it.put("ok", true)
+                    .put("status", "ready")
+                    .put("progress", 100)
+                    .put("error", "Allow 'Install unknown apps' in Settings, then tap Install update.")
+            })
+        }
+        return try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(installIntent)
+            setAppUpdateState({
+                it.put("ok", true).put("status", "ready").put("progress", 100).put("error", JSONObject.NULL)
+            })
+        } catch (e: Exception) {
+            setAppUpdateState({
+                it.put("ok", false).put("status", "error").put("error", "Could not launch installer: ${e.message}")
+            })
         }
     }
 
