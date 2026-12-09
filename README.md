@@ -405,3 +405,4 @@ Reverse-engineered from the Airoha RACE RFCOMM protocol as used by **JBL Headpho
 </div>
 ## Project notes
 - 2026-12-10: clarified setup and usage notes
+- 2026-12-10: clarified setup and usage notes
