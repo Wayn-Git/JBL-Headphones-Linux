@@ -403,3 +403,5 @@ Reverse-engineered from the Airoha RACE RFCOMM protocol as used by **JBL Headpho
 <sub>Not affiliated with or endorsed by HARMAN International or JBL.</sub>
 
 </div>
+## Project notes
+- 2026-12-10: clarified setup and usage notes
